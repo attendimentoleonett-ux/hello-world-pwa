@@ -4,6 +4,11 @@ Todas as alterações relevantes deste projeto serão documentadas neste ficheir
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] - 2026-12-27
+
+### Alterado
+- **Latência**: `/api/chat` devolve o texto imediatamente e o áudio é gerado em segundo plano via `POST /api/tts`, tocando ao chegar. Respostas limitadas a 3 frases curtas e texto falado a 400 caracteres. Eventos `chat_ok`, `tts_ok` e `tts_failed` com latência separada.
+
 ## [0.3.0] - 2026-12-27
 
 ### Adicionado

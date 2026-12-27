@@ -202,7 +202,7 @@ export default function App() {
       <footer className="pb-safe border-t border-[var(--color-hairline)]/80">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 py-6 text-xs text-[var(--color-ink-muted)] sm:flex-row sm:px-8">
           <span>Hello World · Aplicação web progressiva</span>
-          <span className="tabular-nums">v0.3.0 · 2026</span>
+          <span className="tabular-nums">v0.4.0 · 2026</span>
         </div>
       </footer>
 

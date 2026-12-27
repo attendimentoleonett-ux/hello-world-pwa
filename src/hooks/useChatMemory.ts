@@ -252,6 +252,25 @@ export function useChatMemory() {
 
         if (assistantMessage.audioBase64 && assistantMessage.audioMimeType) {
           void playAudio(assistantMessage);
+        } else {
+          // Áudio em segundo plano: texto já está na tela, voz chega depois.
+          void (async () => {
+            try {
+              const ttsEndpoint = AI_ENDPOINT.replace(/\/api\/chat$/, '/api/tts');
+              const r = await fetch(ttsEndpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: replyText }),
+              });
+              if (!r.ok) { reportClientError('tts_http_error', String(r.status)); return; }
+              const a = (await r.json()) as { audioBase64?: string; audioMimeType?: string };
+              if (!a.audioBase64) return;
+              const withAudio: ChatMessage = { ...assistantMessage, audioBase64: a.audioBase64, audioMimeType: a.audioMimeType ?? 'audio/wav' };
+              setMessages((prev) => prev.map((m) => (m.id === withAudio.id ? withAudio : m)));
+              await saveMessage(withAudio);
+              void playAudio(withAudio);
+            } catch { reportClientError('tts_fetch_error', 'falha ao buscar áudio'); }
+          })();
         }
       } catch {
         setError(getFriendlyNetworkError());

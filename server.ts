@@ -13,7 +13,7 @@ const HOST = '0.0.0.0';
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_HISTORY_ITEMS = 20;
 const MAX_NAME_LENGTH = 60;
-const MAX_TTS_LENGTH = 800;
+const MAX_TTS_LENGTH = 400;
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
 const PRIMARY_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
@@ -23,7 +23,7 @@ const PCM_SAMPLE_RATE = 24000;
 
 
 // ---- Observabilidade: logs estruturados, contadores e eventos recentes ----
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 const startedAt = new Date().toISOString();
 const counters: Record<string, number> = {};
 const recentEvents: Array<Record<string, unknown>> = [];
@@ -115,7 +115,7 @@ function buildSystemInstruction(userName: string, tone: ResponseTone): string {
     'Você é o assistente integrado ao aplicativo PWA "Hello World".',
     'Responda sempre em português brasileiro (pt-BR), com vocabulário e construções do Brasil: use você, celular, aplicativo; nunca use português de Portugal (nada de telemóvel, utilizador, ecrã, fixe).',
     TONE_INSTRUCTIONS[tone],
-    'Mantenha as respostas em texto simples e bem estruturado, fáceis de ler e ouvir no celular. Você responde também em áudio, então fale como quem conversa.',
+    'Responda de forma concisa, no máximo 3 frases curtas, para a voz chegar rápido. Mantenha as respostas em texto simples e bem estruturado, fáceis de ler e ouvir no celular. Você responde também em áudio, então fale como quem conversa.',
   ];
   if (userName) {
     parts.push(`O nome do usuário é "${userName}". Use-o de forma natural quando fizer sentido.`);
@@ -356,18 +356,8 @@ async function startServer() {
         return;
       }
 
-      const audio = await synthesizeSpeech(reply);
-      observe(audio ? 'chat_ok_audio' : 'chat_ok_text_only', { ms: Date.now() - t0, replyChars: reply.length });
-      if (audio) {
-        res.json({
-          reply,
-          audioBase64: audio.audioBase64,
-          audioMimeType: audio.audioMimeType,
-        });
-        return;
-      }
-
-      res.json({ reply });
+      observe('chat_ok', { ms: Date.now() - t0, replyChars: reply.length });
+      res.json({ reply, audioPending: true });
     } catch (error) {
       const status = extractErrorStatus(error);
       observe('chat_error', { ms: Date.now() - t0, status, error: error instanceof Error ? error.message.slice(0,300) : String(error).slice(0,300) });
@@ -390,6 +380,20 @@ async function startServer() {
         code: 'UPSTREAM_ERROR',
       });
     }
+  });
+
+  app.post('/api/tts', async (req: Request, res: Response) => {
+    const t0 = Date.now();
+    const text = sanitizeText((req.body ?? {}).text, MAX_TTS_LENGTH);
+    if (!text) { res.status(400).json({ error: 'Texto vazio.', code: 'EMPTY_TEXT' }); return; }
+    const audio = await synthesizeSpeech(text);
+    if (!audio) {
+      observe('tts_failed', { ms: Date.now() - t0, chars: text.length });
+      res.status(502).json({ error: 'Áudio indisponível agora.', code: 'TTS_UNAVAILABLE' });
+      return;
+    }
+    observe('tts_ok', { ms: Date.now() - t0, chars: text.length });
+    res.json({ audioBase64: audio.audioBase64, audioMimeType: audio.audioMimeType });
   });
 
   app.all('/api/*', (_req: Request, res: Response) => {
