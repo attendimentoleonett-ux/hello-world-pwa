@@ -154,10 +154,13 @@ export default function App() {
           statusNotice={chat.statusNotice}
           canRetry={Boolean(chat.lastFailedPrompt)}
           isOnline={isOnline}
+          playingMessageId={chat.playingMessageId}
           onSendMessage={chat.sendMessage}
           onRetry={chat.retryLastMessage}
           onUpdatePreferences={chat.updatePreferences}
           onClearMemory={chat.clearMemory}
+          onPlayAudio={chat.playAudio}
+          onStopAudio={chat.stopAudio}
         />
 
         <section
@@ -186,10 +189,10 @@ export default function App() {
 
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--color-ink)]">
-                03. Simples e privada
+                03. Respostas em texto e voz
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                Sem login e sem chaves expostas no cliente. As chamadas de IA passam por um endpoint de servidor configurável.
+                O assistente responde em português e lê automaticamente em áudio quando disponível, sempre através do servidor.
               </p>
             </div>
           </div>
@@ -199,7 +202,7 @@ export default function App() {
       <footer className="pb-safe border-t border-[var(--color-hairline)]/80">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 py-6 text-xs text-[var(--color-ink-muted)] sm:flex-row sm:px-8">
           <span>Hello World · Aplicação web progressiva</span>
-          <span className="tabular-nums">v0.1.0 · 2026</span>
+          <span className="tabular-nums">v0.2.0 · 2026</span>
         </div>
       </footer>
 

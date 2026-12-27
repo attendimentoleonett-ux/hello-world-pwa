@@ -13,6 +13,32 @@ const HOST = '0.0.0.0';
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_HISTORY_ITEMS = 20;
 const MAX_NAME_LENGTH = 60;
+const MAX_TTS_LENGTH = 800;
+
+const TEXT_MODEL = 'gemini-3.5-flash-lite';
+const PRIMARY_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+const FALLBACK_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+const TTS_VOICE = 'Kore';
+const PCM_SAMPLE_RATE = 24000;
+
+const serverApiKey = process.env.GEMINI_API_KEY?.trim();
+
+// Shared text client (server-side only)
+const ai = serverApiKey
+  ? new GoogleGenAI({
+      apiKey: serverApiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    })
+  : null;
+
+// Dedicated module-scope client for TTS (requires v1beta)
+const audioAi = serverApiKey
+  ? new GoogleGenAI({
+      apiKey: serverApiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    })
+  : null;
 
 type ResponseTone = 'amigavel' | 'direto' | 'criativo';
 
@@ -25,6 +51,11 @@ interface ChatRequestBody {
   message?: unknown;
   history?: unknown;
   preferences?: unknown;
+}
+
+interface SynthesizedAudio {
+  audioBase64: string;
+  audioMimeType: 'audio/wav';
 }
 
 const TONE_INSTRUCTIONS: Record<ResponseTone, string> = {
@@ -70,7 +101,7 @@ function buildSystemInstruction(userName: string, tone: ResponseTone): string {
     'És o assistente integrado na aplicação PWA "Hello World".',
     'Responde sempre em português natural e bem escrito.',
     TONE_INSTRUCTIONS[tone],
-    'Mantém as respostas em texto simples e bem estruturado, fáceis de ler num telemóvel.',
+    'Mantém as respostas em texto simples e bem estruturado, fáceis de ler e ouvir num telemóvel.',
   ];
   if (userName) {
     parts.push(`O nome do utilizador é "${userName}". Usa-o de forma natural quando fizer sentido.`);
@@ -88,13 +119,140 @@ function buildInput(message: string, history: HistoryMessage[]): string {
   return `Histórico recente da conversa:\n${transcript}\n\nNova mensagem do utilizador: ${message}`;
 }
 
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
+function truncateForSpeech(text: string, maxLength = MAX_TTS_LENGTH): string {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= maxLength) return cleaned;
+  const slice = cleaned.slice(0, maxLength);
+  const lastSpace = slice.lastIndexOf(' ');
+  return (lastSpace > maxLength * 0.6 ? slice.slice(0, lastSpace) : slice).trim();
+}
+
+function pcmToWavBuffer(
+  pcmBuffer: Buffer,
+  sampleRate = PCM_SAMPLE_RATE,
+  numChannels = 1,
+  bitsPerSample = 16
+): Buffer {
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const dataSize = pcmBuffer.length;
+  const header = Buffer.alloc(44);
+
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16); // PCM subchunk size
+  header.writeUInt16LE(1, 20); // PCM format
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(dataSize, 40);
+
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+function ensureWavBase64(base64Data: string, sampleRate = PCM_SAMPLE_RATE): string {
+  const rawBuffer = Buffer.from(base64Data, 'base64');
+  if (
+    rawBuffer.length >= 12 &&
+    rawBuffer.toString('ascii', 0, 4) === 'RIFF' &&
+    rawBuffer.toString('ascii', 8, 12) === 'WAVE'
+  ) {
+    return base64Data;
+  }
+  return pcmToWavBuffer(rawBuffer, sampleRate, 1, 16).toString('base64');
+}
+
+function parseSampleRateFromMime(mimeType?: string): number {
+  if (!mimeType) return PCM_SAMPLE_RATE;
+  const match = mimeType.match(/rate=(\d+)/i);
+  if (!match) return PCM_SAMPLE_RATE;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) && parsed >= 8000 && parsed <= 48000
+    ? parsed
+    : PCM_SAMPLE_RATE;
+}
+
+async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | null> {
+  if (!audioAi) return null;
+  const spokenText = truncateForSpeech(replyText, MAX_TTS_LENGTH);
+  if (!spokenText) return null;
+
+  // Primary TTS: gemini-3.8-flash-lite-tts via Interactions API (v1beta)
+  try {
+    const ttsInteraction = await audioAi.interactions.create({
+      model: PRIMARY_TTS_MODEL,
+      input: [
+        {
+          type: 'text',
+          text: spokenText,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style: 'Voz natural e clara em português, lendo exatamente o texto fornecido.',
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [
+          {
+            language: 'pt-PT',
+            voice: TTS_VOICE,
+          },
+        ],
+      },
+      store: false,
+    });
+
+    const audio = ttsInteraction.output_audio;
+    if (audio?.data) {
+      const sampleRate = parseSampleRateFromMime(audio.mime_type);
+      return {
+        audioBase64: ensureWavBase64(audio.data, sampleRate),
+        audioMimeType: 'audio/wav',
+      };
+    }
+  } catch (primaryError) {
+    console.warn(`[TTS] ${PRIMARY_TTS_MODEL} falhou, a tentar fallback:`, primaryError instanceof Error ? primaryError.message : primaryError);
+  }
+
+  // Fallback TTS: gemini-2.5-flash-preview-tts via generateContent with PCM 24kHz -> WAV
+  try {
+    const fallbackResponse = await audioAi.models.generateContent({
+      model: FALLBACK_TTS_MODEL,
+      contents: `Fala exatamente em português: ${spokenText}`,
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: TTS_VOICE },
+          },
+        },
+      },
+    });
+
+    const inlineAudio = fallbackResponse.candidates?.[0]?.content?.parts?.find(
+      (part) => part.inlineData?.data
+    )?.inlineData;
+
+    if (inlineAudio?.data) {
+      const sampleRate = parseSampleRateFromMime(inlineAudio.mimeType);
+      return {
+        audioBase64: ensureWavBase64(inlineAudio.data, sampleRate),
+        audioMimeType: 'audio/wav',
+      };
+    }
+  } catch (fallbackError) {
+    console.warn(`[TTS] ${FALLBACK_TTS_MODEL} falhou, a responder só texto:`, fallbackError instanceof Error ? fallbackError.message : fallbackError);
+  }
+
+  return null;
 }
 
 function extractErrorStatus(error: unknown): number {
@@ -115,7 +273,7 @@ async function startServer() {
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       ok: true,
-      configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      configured: Boolean(serverApiKey),
     });
   });
 
@@ -131,7 +289,6 @@ async function startServer() {
       return;
     }
 
-    const ai = createGeminiClient();
     if (!ai) {
       res.status(503).json({
         error: 'O endpoint de IA ainda não está configurado com GEMINI_API_KEY no servidor.',
@@ -145,10 +302,9 @@ async function startServer() {
 
     try {
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model: TEXT_MODEL,
         input: buildInput(message, history),
         system_instruction: buildSystemInstruction(userName, tone),
-        generation_config: { thinking_level: 'minimal' },
         store: false,
       });
 
@@ -157,6 +313,16 @@ async function startServer() {
         res.status(502).json({
           error: 'O assistente não devolveu texto nesta resposta. Tente reformular a pergunta.',
           code: 'EMPTY_RESPONSE',
+        });
+        return;
+      }
+
+      const audio = await synthesizeSpeech(reply);
+      if (audio) {
+        res.json({
+          reply,
+          audioBase64: audio.audioBase64,
+          audioMimeType: audio.audioMimeType,
         });
         return;
       }
@@ -210,10 +376,24 @@ async function startServer() {
           next();
           return;
         }
-        const code = result.code.replace(
-          'transport.connect(createHMRHandler(handleMessage));',
-          '/* HMR WebSocket disabled in middleware mode */'
-        );
+        const code = result.code
+          .replace(
+            'transport.connect(createHMRHandler(handleMessage));',
+            '/* HMR WebSocket disabled in middleware mode */'
+          )
+          .replace(
+            'else throw new SendBeforeConnectError("send was called before connect");',
+            'else return;'
+          )
+          .replace(
+            'else throw new SendBeforeConnectError("invoke was called before connect");',
+            'else return;'
+          )
+          .replace(
+            'wsTransport.send(data);',
+            '/* no-op when HMR WebSocket is disabled */'
+          );
+        res.setHeader('Cache-Control', 'no-store');
         res.type('application/javascript').send(code);
       } catch (err) {
         next(err);

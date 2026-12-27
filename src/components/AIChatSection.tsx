@@ -6,7 +6,9 @@ import {
   RotateCcw,
   Send,
   SlidersHorizontal,
+  Square,
   Trash2,
+  Volume2,
 } from 'lucide-react';
 import type { ChatMessage, ResponseTone, StorageBackend, UserPreferences } from '../lib/memoryStore';
 
@@ -20,10 +22,13 @@ interface AIChatSectionProps {
   statusNotice: string | null;
   canRetry: boolean;
   isOnline: boolean;
+  playingMessageId: string | null;
   onSendMessage: (text: string) => Promise<void>;
   onRetry: () => Promise<void>;
   onUpdatePreferences: (partial: { userName?: string; tone?: ResponseTone }) => Promise<void>;
   onClearMemory: () => Promise<void>;
+  onPlayAudio: (message: ChatMessage) => Promise<void>;
+  onStopAudio: () => void;
 }
 
 const STARTER_PROMPTS = [
@@ -59,10 +64,13 @@ export function AIChatSection({
   statusNotice,
   canRetry,
   isOnline,
+  playingMessageId,
   onSendMessage,
   onRetry,
   onUpdatePreferences,
   onClearMemory,
+  onPlayAudio,
+  onStopAudio,
 }: AIChatSectionProps) {
   const [draft, setDraft] = useState('');
   const [nameInput, setNameInput] = useState(preferences.userName);
@@ -150,6 +158,26 @@ export function AIChatSection({
               <>
                 <span aria-hidden="true">·</span>
                 <span>A lembrar {preferences.userName.trim()}</span>
+              </>
+            )}
+            {playingMessageId && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex items-center gap-1 font-medium text-[var(--color-accent)]"
+                >
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>A falar…</span>
+                  <button
+                    type="button"
+                    onClick={onStopAudio}
+                    className="ml-1 underline underline-offset-2 hover:text-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+                  >
+                    Parar
+                  </button>
+                </span>
               </>
             )}
           </p>
@@ -329,6 +357,8 @@ export function AIChatSection({
           ) : (
             messages.map((message) => {
               const isUser = message.role === 'user';
+              const hasAudio = Boolean(!isUser && message.audioBase64 && message.audioMimeType);
+              const isPlaying = playingMessageId === message.id;
               return (
                 <div
                   key={message.id}
@@ -343,10 +373,32 @@ export function AIChatSection({
                   >
                     {message.content}
                   </div>
-                  <span className="mt-1 px-1 text-[11px] text-[var(--color-ink-muted)] tabular-nums">
-                    {isUser ? preferences.userName.trim() || 'Você' : 'Assistente'} ·{' '}
-                    {formatTime(message.createdAt)}
-                  </span>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-[var(--color-ink-muted)] tabular-nums">
+                    <span>
+                      {isUser ? preferences.userName.trim() || 'Você' : 'Assistente'} ·{' '}
+                      {formatTime(message.createdAt)}
+                    </span>
+                    {hasAudio && (
+                      <button
+                        type="button"
+                        onClick={() => void onPlayAudio(message)}
+                        aria-label={isPlaying ? 'Parar áudio da resposta' : 'Reproduzir áudio da resposta'}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+                      >
+                        {isPlaying ? (
+                          <>
+                            <Square className="h-3 w-3 fill-current shrink-0" aria-hidden="true" />
+                            <span>A falar · Parar</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>Ouvir de novo</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })

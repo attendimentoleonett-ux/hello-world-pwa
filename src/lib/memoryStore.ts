@@ -5,7 +5,18 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: number;
+  audioBase64?: string;
+  audioMimeType?: string;
 }
+
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/wav',
+  'audio/x-wav',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/webm',
+]);
 
 export interface UserPreferences {
   userName: string;
@@ -58,6 +69,10 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
+function stripAudioForLocalStorage(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map(({ id, role, content, createdAt }) => ({ id, role, content, createdAt }));
+}
+
 function readLocalFallback(): { messages: ChatMessage[]; preferences: UserPreferences } {
   try {
     const rawMsgs = window.localStorage.getItem(LS_MESSAGES_KEY);
@@ -80,12 +95,19 @@ function readLocalFallback(): { messages: ChatMessage[]; preferences: UserPrefer
 function isValidMessage(value: unknown): value is ChatMessage {
   if (!value || typeof value !== 'object') return false;
   const msg = value as Partial<ChatMessage>;
-  return (
+  const baseValid =
     typeof msg.id === 'string' &&
     (msg.role === 'user' || msg.role === 'assistant') &&
     typeof msg.content === 'string' &&
-    typeof msg.createdAt === 'number'
-  );
+    typeof msg.createdAt === 'number';
+  if (!baseValid) return false;
+  if (msg.audioBase64 !== undefined && typeof msg.audioBase64 !== 'string') return false;
+  if (msg.audioMimeType !== undefined) {
+    if (typeof msg.audioMimeType !== 'string' || !ALLOWED_AUDIO_MIMES.has(msg.audioMimeType)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function sanitizePreferences(raw: unknown): UserPreferences {
@@ -150,7 +172,10 @@ export async function saveMessage(message: ChatMessage): Promise<void> {
   if (!isIndexedDBAvailable()) {
     const current = readLocalFallback().messages;
     try {
-      window.localStorage.setItem(LS_MESSAGES_KEY, JSON.stringify([...current, message]));
+      window.localStorage.setItem(
+        LS_MESSAGES_KEY,
+        JSON.stringify(stripAudioForLocalStorage([...current, message]))
+      );
     } catch {
       // Storage quota full or blocked
     }
@@ -174,7 +199,10 @@ export async function saveMessage(message: ChatMessage): Promise<void> {
   } catch {
     const current = readLocalFallback().messages;
     try {
-      window.localStorage.setItem(LS_MESSAGES_KEY, JSON.stringify([...current, message]));
+      window.localStorage.setItem(
+        LS_MESSAGES_KEY,
+        JSON.stringify(stripAudioForLocalStorage([...current, message]))
+      );
     } catch {
       // Ignore fallback write error
     }

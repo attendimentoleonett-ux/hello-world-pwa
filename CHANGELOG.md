@@ -4,6 +4,17 @@ Todas as alterações relevantes deste projeto serão documentadas neste ficheir
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.2.0] - 2026-12-27
+
+### Adicionado
+- **Resposta em áudio (TTS)**: o servidor `POST /api/chat` passa a usar `gemini-3.5-flash-lite` para gerar o texto e sintetiza a resposta falada (limitada a 800 caracteres) com `gemini-3.8-flash-lite-tts` e voz `Kore` (com fallback para `gemini-2.5-flash-preview-tts`), devolvendo `{ reply, audioBase64, audioMimeType: "audio/wav" }`.
+- **Conversão segura PCM → WAV no servidor**: caso o modelo devolva PCM 24kHz sem cabeçalho, o servidor encapsula os bytes num ficheiro WAV válido antes de responder. Se o TTS falhar ou atingir cota, o endpoint responde apenas `{ reply }` sem interromper o chat.
+- **Reprodução automática e controlos no frontend**: reprodução automática ao receber áudio, indicador visual **A falar…** com opção **Parar**, botão **Ouvir de novo** em cada resposta do assistente com áudio e persistência opcional do áudio em IndexedDB (com stripping automático no fallback `localStorage`).
+- **Testes Playwright atualizados**: cobertura E2E para resposta com áudio WAV válido (botão de reproduzir visível) e resposta sem áudio (fallback em texto), além da validação da versão `v0.2.0` no rodapé.
+
+### Alterado
+- Versão atualizada para `0.2.0` em `package.json`, no rodapé da interface e no `README.md`.
+
 ## [0.1.0] - 2026-12-27
 
 ### Adicionado
