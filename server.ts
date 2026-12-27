@@ -21,6 +21,20 @@ const FALLBACK_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
 const TTS_VOICE = 'Kore';
 const PCM_SAMPLE_RATE = 24000;
 
+
+// ---- Observabilidade: logs estruturados, contadores e eventos recentes ----
+const APP_VERSION = '0.3.0';
+const startedAt = new Date().toISOString();
+const counters: Record<string, number> = {};
+const recentEvents: Array<Record<string, unknown>> = [];
+function observe(event: string, data: Record<string, unknown> = {}) {
+  counters[event] = (counters[event] ?? 0) + 1;
+  const entry = { ts: new Date().toISOString(), event, ...data };
+  recentEvents.push(entry);
+  if (recentEvents.length > 100) recentEvents.shift();
+  console.log(JSON.stringify(entry));
+}
+
 const serverApiKey = process.env.GEMINI_API_KEY?.trim();
 
 // Shared text client (server-side only)
@@ -219,7 +233,7 @@ async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | n
       };
     }
   } catch (primaryError) {
-    console.warn(`[TTS] ${PRIMARY_TTS_MODEL} falhou, a tentar fallback:`, primaryError instanceof Error ? primaryError.message : primaryError);
+    observe('tts_primary_failed', { model: PRIMARY_TTS_MODEL, error: primaryError instanceof Error ? primaryError.message.slice(0,300) : String(primaryError).slice(0,300) });
   }
 
   // Fallback TTS: gemini-2.5-flash-preview-tts via generateContent with PCM 24kHz -> WAV
@@ -249,7 +263,7 @@ async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | n
       };
     }
   } catch (fallbackError) {
-    console.warn(`[TTS] ${FALLBACK_TTS_MODEL} falhou, a responder só texto:`, fallbackError instanceof Error ? fallbackError.message : fallbackError);
+    observe('tts_fallback_failed', { model: FALLBACK_TTS_MODEL, error: fallbackError instanceof Error ? fallbackError.message.slice(0,300) : String(fallbackError).slice(0,300) });
   }
 
   return null;
@@ -284,13 +298,25 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({
-      ok: true,
-      configured: Boolean(serverApiKey),
+    res.json({ ok: true, configured: Boolean(serverApiKey), version: APP_VERSION, startedAt });
+  });
+
+  app.get('/api/observability', (_req: Request, res: Response) => {
+    res.json({ version: APP_VERSION, startedAt, counters, recentEvents: recentEvents.slice(-50) });
+  });
+
+  app.post('/api/client-error', (req: Request, res: Response) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    observe('client_error', {
+      kind: sanitizeText(b.kind, 60), message: sanitizeText(b.message, 300),
+      origin: sanitizeText(b.origin, 120), version: sanitizeText(b.version, 20),
     });
+    res.status(204).end();
   });
 
   app.post('/api/chat', async (req: Request, res: Response) => {
+    const t0 = Date.now();
+    observe('chat_request', { origin: req.headers.origin ?? null });
     const body = (req.body ?? {}) as ChatRequestBody;
     const message = sanitizeText(body.message, MAX_MESSAGE_LENGTH);
 
@@ -331,6 +357,7 @@ async function startServer() {
       }
 
       const audio = await synthesizeSpeech(reply);
+      observe(audio ? 'chat_ok_audio' : 'chat_ok_text_only', { ms: Date.now() - t0, replyChars: reply.length });
       if (audio) {
         res.json({
           reply,
@@ -343,6 +370,7 @@ async function startServer() {
       res.json({ reply });
     } catch (error) {
       const status = extractErrorStatus(error);
+      observe('chat_error', { ms: Date.now() - t0, status, error: error instanceof Error ? error.message.slice(0,300) : String(error).slice(0,300) });
       if (status === 429) {
         res.status(429).json({
           error: 'Limite de pedidos atingido temporariamente. Aguarde alguns instantes e tente novamente.',

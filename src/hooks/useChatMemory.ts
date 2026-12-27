@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AI_ENDPOINT } from '../lib/config';
+import { reportClientError } from '../lib/observability';
 import {
   clearAllMemory,
   DEFAULT_PREFERENCES,
@@ -210,6 +211,7 @@ export function useChatMemory() {
             payload && typeof payload.error === 'string' && payload.error.trim()
               ? payload.error
               : `O endpoint de IA devolveu um erro (${response.status}).`;
+          reportClientError('chat_http_error', `${response.status} ${serverError}`);
           setError(serverError);
           setLastFailedPrompt(promptText);
           return;

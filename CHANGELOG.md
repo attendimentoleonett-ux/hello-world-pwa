@@ -4,6 +4,11 @@ Todas as alterações relevantes deste projeto serão documentadas neste ficheir
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] - 2026-12-27
+
+### Adicionado
+- **Observabilidade**: logs estruturados JSON no servidor (chat_request, chat_ok_audio, chat_ok_text_only, chat_error, tts_primary_failed, tts_fallback_failed, client_error), contadores e eventos recentes em `GET /api/observability`, versão em `GET /api/health` e reporte de erros do cliente (window error, unhandled rejection, erro HTTP do chat) via `POST /api/client-error`.
+
 ## [0.2.2] - 2026-12-27
 
 ### Corrigido
