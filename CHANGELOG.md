@@ -4,6 +4,11 @@ Todas as alterações relevantes deste projeto serão documentadas neste ficheir
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.2.2] - 2026-12-27
+
+### Corrigido
+- **Português brasileiro**: TTS estava configurado como `pt-PT`; agora `pt-BR` com sotaque brasileiro, instrução do assistente em pt-BR e textos da interface localizados (celular, tela inicial, mensagens salvas).
+
 ## [0.2.1] - 2026-12-27
 
 ### Corrigido

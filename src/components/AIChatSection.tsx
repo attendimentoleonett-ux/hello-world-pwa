@@ -131,10 +131,10 @@ export function AIChatSection({
 
   const messageCountLabel =
     messages.length === 0
-      ? 'Sem mensagens guardadas'
+      ? 'Sem mensagens salvas'
       : messages.length === 1
         ? '1 mensagem guardada'
-        : `${messages.length} mensagens guardadas`;
+        : `${messages.length} mensagens salvas`;
 
   return (
     <section
@@ -169,7 +169,7 @@ export function AIChatSection({
                   className="inline-flex items-center gap-1 font-medium text-[var(--color-accent)]"
                 >
                   <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>A falar…</span>
+                  <span>Falando…</span>
                   <button
                     type="button"
                     onClick={onStopAudio}
@@ -216,7 +216,7 @@ export function AIChatSection({
           className="mb-4 flex flex-col gap-3 rounded-2xl border border-[#b43c3c]/25 bg-[#fdf6f6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-sm text-[#6b2020]">
-            Apagar todo o histórico da conversa e as preferências guardadas neste navegador?
+            Apagar todo o histórico da conversa e as preferências salvas neste navegador?
           </p>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -338,7 +338,7 @@ export function AIChatSection({
                 Olá{preferences.userName.trim() ? `, ${preferences.userName.trim()}` : ''}. Em que posso ajudar?
               </p>
               <p className="mt-1.5 max-w-md text-sm text-[var(--color-ink-muted)]">
-                As suas mensagens e preferências ficam guardadas localmente neste navegador entre visitas.
+                As suas mensagens e preferências ficam salvas localmente neste navegador entre visitas.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -388,7 +388,7 @@ export function AIChatSection({
                         {isPlaying ? (
                           <>
                             <Square className="h-3 w-3 fill-current shrink-0" aria-hidden="true" />
-                            <span>A falar · Parar</span>
+                            <span>Falando · Parar</span>
                           </>
                         ) : (
                           <>

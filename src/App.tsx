@@ -128,7 +128,7 @@ export default function App() {
               {isOnline ? (
                 <>
                   <Wifi className="h-3.5 w-3.5 text-[var(--color-accent)]" aria-hidden="true" />
-                  <span>Ligado à internet</span>
+                  <span>Conectado à internet</span>
                 </>
               ) : (
                 <>
@@ -171,10 +171,10 @@ export default function App() {
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-3 sm:gap-10">
             <div>
               <h2 className="font-display text-base font-semibold text-[var(--color-ink)]">
-                01. Instalável no ecrã principal
+                01. Instalável na tela inicial
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                Adicione o ícone ao telemóvel ou computador para abrir diretamente numa janela própria, sem barras do navegador.
+                Adicione o ícone ao celular ou computador para abrir diretamente numa janela própria, sem barras do navegador.
               </p>
             </div>
 
@@ -202,7 +202,7 @@ export default function App() {
       <footer className="pb-safe border-t border-[var(--color-hairline)]/80">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 py-6 text-xs text-[var(--color-ink-muted)] sm:flex-row sm:px-8">
           <span>Hello World · Aplicação web progressiva</span>
-          <span className="tabular-nums">v0.2.1 · 2026</span>
+          <span className="tabular-nums">v0.2.2 · 2026</span>
         </div>
       </footer>
 

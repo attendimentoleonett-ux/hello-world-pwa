@@ -43,7 +43,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
               {isIOS
-                ? 'Siga estes passos rápidos no Safari para adicionar a aplicação ao ecrã principal.'
+                ? 'Siga estes passos rápidos no Safari para adicionar o aplicativo à tela inicial.'
                 : 'Pode adicionar esta aplicação ao seu dispositivo diretamente a partir do navegador.'}
             </p>
           </div>
@@ -75,7 +75,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
                   2
                 </span>
                 <p className="text-sm leading-relaxed text-[var(--color-ink)]">
-                  Deslize para baixo e escolha <strong className="font-semibold">Adicionar ao ecrã principal</strong>.
+                  Deslize para baixo e escolha <strong className="font-semibold">Adicionar à tela inicial</strong>.
                 </p>
               </div>
               <div className="flex items-start gap-3.5 py-4">
@@ -83,7 +83,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
                   3
                 </span>
                 <p className="text-sm leading-relaxed text-[var(--color-ink)]">
-                  Confirme em <strong className="font-semibold">Adicionar</strong>. A aplicação ficará pronta para abrir em ecrã inteiro.
+                  Confirme em <strong className="font-semibold">Adicionar</strong>. O aplicativo ficará pronto para abrir em tela cheia.
                 </p>
               </div>
             </>
@@ -101,9 +101,9 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
               <div className="flex items-start gap-3.5 py-4">
                 <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
                 <div>
-                  <p className="text-sm font-semibold text-[var(--color-ink)]">No telemóvel (Android ou iPhone)</p>
+                  <p className="text-sm font-semibold text-[var(--color-ink)]">No celular (Android ou iPhone)</p>
                   <p className="mt-1 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                    No Android, abra o menu do Chrome e toque em <strong className="font-medium text-[var(--color-ink)]">Adicionar ao ecrã principal</strong>. No iPhone, use o botão <strong className="font-medium text-[var(--color-ink)]">Partilhar</strong> no Safari.
+                    No Android, abra o menu do Chrome e toque em <strong className="font-medium text-[var(--color-ink)]">Adicionar à tela inicial</strong>. No iPhone, use o botão <strong className="font-medium text-[var(--color-ink)]">Compartilhar</strong> no Safari.
                   </p>
                 </div>
               </div>

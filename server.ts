@@ -98,13 +98,13 @@ function parsePreferences(raw: unknown): { userName: string; tone: ResponseTone 
 
 function buildSystemInstruction(userName: string, tone: ResponseTone): string {
   const parts = [
-    'És o assistente integrado na aplicação PWA "Hello World".',
-    'Responde sempre em português natural e bem escrito.',
+    'Você é o assistente integrado ao aplicativo PWA "Hello World".',
+    'Responda sempre em português brasileiro (pt-BR), com vocabulário e construções do Brasil: use você, celular, aplicativo; nunca use português de Portugal (nada de telemóvel, utilizador, ecrã, fixe).',
     TONE_INSTRUCTIONS[tone],
-    'Mantém as respostas em texto simples e bem estruturado, fáceis de ler e ouvir num telemóvel.',
+    'Mantenha as respostas em texto simples e bem estruturado, fáceis de ler e ouvir no celular. Você responde também em áudio, então fale como quem conversa.',
   ];
   if (userName) {
-    parts.push(`O nome do utilizador é "${userName}". Usa-o de forma natural quando fizer sentido.`);
+    parts.push(`O nome do usuário é "${userName}". Use-o de forma natural quando fizer sentido.`);
   }
   return parts.join(' ');
 }
@@ -193,7 +193,7 @@ async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | n
           annotations: [
             {
               type: 'speech_metadata',
-              style: 'Voz natural e clara em português, lendo exatamente o texto fornecido.',
+              style: 'Voz feminina natural e clara em português brasileiro, com sotaque brasileiro, lendo exatamente o texto fornecido.',
             },
           ],
         },
@@ -202,7 +202,7 @@ async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | n
       generation_config: {
         speech_config: [
           {
-            language: 'pt-PT',
+            language: 'pt-BR',
             voice: TTS_VOICE,
           },
         ],
@@ -226,7 +226,7 @@ async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | n
   try {
     const fallbackResponse = await audioAi.models.generateContent({
       model: FALLBACK_TTS_MODEL,
-      contents: `Fala exatamente em português: ${spokenText}`,
+      contents: `Fale exatamente o texto a seguir, em português brasileiro, com sotaque brasileiro natural: ${spokenText}`,
       config: {
         responseModalities: ['AUDIO'],
         speechConfig: {

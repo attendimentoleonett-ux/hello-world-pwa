@@ -69,7 +69,7 @@ test.describe('Fluxos E2E - Hello World PWA com IA e Áudio TTS', () => {
 
     await expect(page.getByText('Como estás hoje?', { exact: true })).toBeVisible();
     await expect(page.getByText(/Olá Mariana! Recebi a tua mensagem/)).toBeVisible();
-    await expect(page.getByText('2 mensagens guardadas')).toBeVisible();
+    await expect(page.getByText('2 mensagens salvas')).toBeVisible();
 
     // Recarregar a página e confirmar que nome e histórico persistem
     await page.reload();
@@ -78,7 +78,7 @@ test.describe('Fluxos E2E - Hello World PWA com IA e Áudio TTS', () => {
     await expect(page.getByText('A lembrar Mariana')).toBeVisible();
     await expect(page.getByText('Como estás hoje?', { exact: true })).toBeVisible();
     await expect(page.getByText(/Olá Mariana! Recebi a tua mensagem/)).toBeVisible();
-    await expect(page.getByText('2 mensagens guardadas')).toBeVisible();
+    await expect(page.getByText('2 mensagens salvas')).toBeVisible();
 
     // Limpar memória com confirmação inline
     await page.getByRole('button', { name: 'Limpar memória' }).click();
@@ -87,12 +87,12 @@ test.describe('Fluxos E2E - Hello World PWA com IA e Áudio TTS', () => {
     await dialog.getByRole('button', { name: 'Apagar tudo' }).click();
 
     await expect(page.getByText('Memória local limpa com sucesso.')).toBeVisible();
-    await expect(page.getByText('Sem mensagens guardadas')).toBeVisible();
+    await expect(page.getByText('Sem mensagens salvas')).toBeVisible();
     await expect(page.getByText('A lembrar Mariana')).toHaveCount(0);
 
     // Recarregar novamente e confirmar que permanece limpo
     await page.reload();
-    await expect(page.getByText('Sem mensagens guardadas')).toBeVisible();
+    await expect(page.getByText('Sem mensagens salvas')).toBeVisible();
     await expect(page.getByText('Como estás hoje?', { exact: true })).toHaveCount(0);
     await expect(page.getByText('A lembrar Mariana')).toHaveCount(0);
   });
