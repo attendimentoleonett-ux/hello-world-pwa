@@ -4,6 +4,11 @@ Todas as alterações relevantes deste projeto serão documentadas neste ficheir
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.2.1] - 2026-12-27
+
+### Corrigido
+- **Endpoint de IA em origens estáticas**: PWA instalado a partir da Vercel/GitHub Pages chamava `/api/chat` na própria origem e recebia 404. Agora chama o backend do Render nessas origens, com CORS no servidor.
+
 ## [0.2.0] - 2026-12-27
 
 ### Adicionado
