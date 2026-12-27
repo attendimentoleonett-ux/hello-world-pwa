@@ -1,0 +1,6 @@
+{
+  "name": "Hello World",
+  "description": "Uma aplicação Hello World simples, rápida e instalável em português, com suporte offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
