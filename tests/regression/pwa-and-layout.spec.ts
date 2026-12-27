@@ -42,7 +42,7 @@ test.describe('Regressão - PWA, versão e responsividade', () => {
     const manifest = (await manifestResponse.json()) as WebAppManifest;
     expect(manifest.name).toBe('Hello World');
     expect(manifest.short_name).toBe('Hello World');
-    expect(manifest.start_url).toBe('/');
+    expect(manifest.start_url).toBe('.');
     expect(manifest.display).toBe('standalone');
     expect(manifest.theme_color).toBeTruthy();
     expect(manifest.background_color).toBeTruthy();
