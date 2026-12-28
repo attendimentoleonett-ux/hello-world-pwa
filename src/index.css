@@ -44,10 +44,32 @@
   padding-top: max(0px, env(safe-area-inset-top));
 }
 
+@keyframes hw-wave {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.hw-wave-bar {
+  transform-origin: center;
+  animation: hw-wave 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .hw-wave-bar {
+    animation: none !important;
+    transform: scaleY(0.75) !important;
+    opacity: 0.9 !important;
   }
 }

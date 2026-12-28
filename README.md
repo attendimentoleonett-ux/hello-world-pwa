@@ -1,18 +1,30 @@
-# Hello World (PWA com IA, voz TTS e memória local) — v0.2.0
+# Hello World (PWA com IA, voz TTS pt-BR e player de áudio) — v0.5.0
 
-Aplicação **Hello World** em português construída como uma **Progressive Web App (PWA)** instalável, com conversa com IA em texto e áudio TTS através de um endpoint backend configurável, memória persistente guardada localmente no navegador, testes automatizados com Playwright e pipeline CI no GitHub Actions.
+Aplicativo **Hello World** em português brasileiro (`pt-BR`) construído como uma **Progressive Web App (PWA)** instalável, com experiência de conversa por voz estilo WhatsApp/Muse, síntese de voz TTS em pool com fallback automático, memória persistente local em IndexedDB, observabilidade estruturada, testes Playwright e pipeline CI no GitHub Actions.
 
-- **Versão atual**: `v0.2.0` (ver [`CHANGELOG.md`](./CHANGELOG.md))
+- **Versão atual**: `v0.5.0` (ver [`CHANGELOG.md`](./CHANGELOG.md))
 
-## Funcionalidades principais
+## Principais recursos
 
-- **PWA instalável**: manifesto web (`manifest.webmanifest`) em modo `standalone`, ícones PNG (192×192, 512×512 normal e maskable, e 180×180 para iOS), meta tags `theme-color` e convite de instalação integrado.
-- **Suporte offline**: service worker registado automaticamente via `vite-plugin-pwa`, com cache dos ficheiros estáticos da aplicação e exclusão explícita de `/api/*` do cache.
-- **Conversa com IA embarcada e áudio TTS**: histórico visível dentro da página, respostas geradas com `gemini-3.5-flash-lite` e sintetizadas em voz `Kore` (`gemini-3.8-flash-lite-tts`, fallback `gemini-2.5-flash-preview-tts`, até 800 caracteres). Reprodução automática ao receber a resposta, botão **Ouvir de novo** em cada resposta com áudio e indicador **A falar…** com opção **Parar**.
-- **Fallback gracioso**: se a síntese de voz falhar ou atingir cota, o servidor devolve apenas `{ reply }` e o chat continua a funcionar normalmente em texto.
-- **Memória local persistente (IndexedDB)**: guarda o nome do utilizador, o tom preferido das respostas, o histórico das mensagens e os áudios em IndexedDB (com fallback automático para `localStorage` sem áudio para respeitar o limite de espaço).
-- **Limpeza de memória**: botão claro **Limpar memória** com confirmação dentro da página para apagar todo o histórico, áudios e preferências guardados localmente.
-- **Sem login e sem chaves no frontend**: nenhuma chave de API é exposta ao navegador.
+- **PWA instalável e offline**: manifesto `manifest.webmanifest` em modo `standalone` (`lang: "pt-BR"`), ícones PNG (192×192, 512×512 normal e maskable, e 180×180 para iOS), meta tags `theme-color`, convite de instalação e service worker via `vite-plugin-pwa` (com `/api/*` em modo `NetworkOnly`).
+- **Experiência de voz estilo WhatsApp/Muse (v0.5.0)**:
+  - **Indicador de geração de voz**: enquanto `/api/tts` gera o áudio em segundo plano, a bolha do assistente exibe ondas sonoras pulsantes com **"Gerando voz…"** (respeitando `prefers-reduced-motion`).
+  - **Player de áudio integrado**: quando há áudio, o player vira o elemento principal da bolha, com botão play/pause, barra de progresso clicável/ajustável por teclado (seek), tempo atual/total e botão de velocidade alternando **`1x → 1.5x → 2x`**.
+  - **Transcrição recolhível**: o texto da resposta fica recolhido por padrão atrás do botão **"Ver texto" / "Ocultar texto"**; se o TTS falhar, o texto aparece normalmente.
+- **Baixa latência (chat e TTS desacoplados)**: `POST /api/chat` responde imediatamente com `{ reply, audioPending: true }` (no máximo 3 frases curtas). O frontend busca o áudio em segundo plano via `POST /api/tts { text }` (até 400 caracteres) e reproduz automaticamente ao chegar.
+- **Pool resiliente de TTS (`pt-BR`, voz `Kore`)**: tenta em ordem `gemini-3.8-flash-lite-tts`, `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview` (Interactions API) e `gemini-2.5-flash-preview-tts` (`generateContent`). Modelos com erro `429`/cota são marcados como esgotados e pulados automaticamente.
+- **Origens estáticas e CORS**: em hospedagens estáticas (`*.vercel.app`, `*.github.io`), o frontend chama `https://hello-world-pwa.onrender.com/api/chat` (e rotas irmãs `/api/tts` e `/api/client-error`). O servidor libera CORS em `/api/*`.
+- **Observabilidade estruturada**: logs JSON (`chat_request`, `chat_ok`, `chat_error`, `tts_ok`, `tts_failed`, `tts_model_ok`, `tts_model_exhausted`, `tts_model_failed`, `client_error`), além de `GET /api/observability`, `GET /api/health` (`version` e `startedAt`) e `POST /api/client-error`.
+- **Memória local persistente (IndexedDB)**: salva nome do usuário, tom das respostas, histórico e áudios entre visitas (mantidos tocáveis no player após recarregar), com fallback seguro para `localStorage` e botão **Limpar memória** com confirmação inline.
+- **Segurança**: `GEMINI_API_KEY` lida exclusivamente no servidor; nenhuma chave é exposta ao frontend.
+
+## Endpoints da API
+
+- `GET /api/health` → `{ ok, configured, version, startedAt }`
+- `GET /api/observability` → `{ version, startedAt, uptimeMs, counters, exhaustedTtsModels, recentEvents }`
+- `POST /api/chat` → `{ message, history?, preferences? }` → `{ reply, audioPending: true }`
+- `POST /api/tts` → `{ text }` → `{ audioBase64, audioMimeType: "audio/wav", model }`
+- `POST /api/client-error` → `{ message, source?, stack?, context?, status?, url? }` → `{ ok: true }`
 
 ## Executar localmente
 
@@ -21,97 +33,21 @@ npm install
 npm run dev
 ```
 
-O servidor local arranca em `http://localhost:3000` (Express + Vite).
+O servidor local inicia em `http://localhost:3000` (Express + Vite com correção de `SendBeforeConnectError` / HMR WebSocket desativado em modo middleware).
 
-## Como correr os testes (Playwright)
-
-Antes da primeira execução, instale o browser Chromium do Playwright:
+## Testes (Playwright)
 
 ```bash
 npx playwright install --with-deps chromium
+npm test                 # Suite completa (E2E + regressão)
+npm run test:e2e         # Fluxos E2E (carregamento, memória local, indicador "Gerando voz…", player e transcrição)
+npm run test:regression  # Regressão (v0.5.0, pt-BR, manifesto, SW, APIs de observabilidade e responsividade)
 ```
 
-Comandos disponíveis:
+Os testes compilam o app (`npm run build`), sobem o servidor em produção na porta `4173` e simulam `/api/chat` e `/api/tts` via Playwright — **sem exigir chave de API nem serviços pagos**.
 
-```bash
-npm test                 # Executa toda a suite Playwright (E2E + regressão)
-npm run test:e2e         # Fluxos E2E (carregamento, IA com/sem áudio, memória local e limpeza)
-npm run test:regression  # Regressão (versão v0.2.0, manifesto, ícones, SW e responsividade)
-```
+## Variáveis de ambiente e publicação
 
-Os testes compilam automaticamente a aplicação (`npm run build`), sobem o servidor em modo de produção numa porta dedicada (`4173`) e simulam `/api/chat` localmente via Playwright, pelo que **não precisam de chave de API nem de serviços pagos**.
-
-## Como funciona o endpoint de IA e TTS
-
-O frontend nunca chama diretamente o Gemini nem contém chaves de API. Todos os pedidos seguem para um endpoint configurável definido em `src/lib/config.ts`:
-
-```ts
-export const AI_ENDPOINT =
-  import.meta.env.VITE_AI_ENDPOINT?.trim() || '/api/chat';
-```
-
-Por omissão, o pedido é enviado para `POST /api/chat`, servido por `server.ts` (Express + `@google/genai`):
-
-1. Gera o texto em português com `gemini-3.5-flash-lite`.
-2. Limita o texto falado a 800 caracteres e tenta sintetizar voz `Kore` com `gemini-3.8-flash-lite-tts` (`apiVersion: "v1beta"`).
-3. Em caso de falha, tenta o fallback `gemini-2.5-flash-preview-tts` com `responseModalities: ["AUDIO"]` e voz `Kore`.
-4. Garante cabeçalho WAV (convertendo PCM 24kHz mono 16-bit para WAV no servidor quando necessário).
-5. Se ambos os modelos de TTS falharem ou esgotarem a cota, devolve apenas `{ "reply": "..." }`.
-
-### Contrato esperado pelo endpoint (`POST /api/chat`)
-
-**Corpo enviado (JSON):**
-
-```json
-{
-  "message": "Olá! O que é uma PWA?",
-  "history": [
-    { "role": "user", "content": "Olá!" },
-    { "role": "assistant", "content": "Olá! Como posso ajudar?" }
-  ],
-  "preferences": {
-    "userName": "Ana",
-    "tone": "amigavel"
-  }
-}
-```
-
-**Resposta esperada com áudio (`200 OK`, JSON):**
-
-```json
-{
-  "reply": "Uma PWA (Progressive Web App) é uma aplicação web que pode ser instalada...",
-  "audioBase64": "UklGR...",
-  "audioMimeType": "audio/wav"
-}
-```
-
-**Resposta esperada em fallback sem áudio (`200 OK`, JSON):**
-
-```json
-{
-  "reply": "Uma PWA (Progressive Web App) é uma aplicação web que pode ser instalada..."
-}
-```
-
-## Onde configurar a chave no servidor
-
-A chave do Gemini é lida **exclusivamente no servidor**, através da variável de ambiente `GEMINI_API_KEY`:
-
-- **No AI Studio**: a variável é gerida no painel **Settings > Secrets** e injetada automaticamente em `process.env.GEMINI_API_KEY`.
-- **Noutro servidor Node.js / Cloud Run**: defina `GEMINI_API_KEY` nas variáveis de ambiente do serviço (ou num ficheiro `.env` local que **não** deve ser enviado para o Git).
-
-Para apontar o frontend para um backend externo diferente de `/api/chat`, defina a variável `VITE_AI_ENDPOINT` antes do build (ver `.env.example`).
-
-## Como publicar e integrar com GitHub
-
-1. **Verificação local antes do push**:
-   ```bash
-   npm run lint
-   npm run build
-   npm test
-   ```
-2. **Repositório GitHub e CI**: ao fazer `push` para `main`/`master` ou abrir um *pull request*, o workflow `.github/workflows/ci.yml` executa automaticamente a verificação de tipos (`npm run lint`), o build (`npm run build`), a instalação do Chromium e a suite Playwright (`npm test`).
-3. **Publicação em produção**:
-   - Num servidor Node.js externo, execute `npm run build` e inicie com `NODE_ENV=production npm start` (definindo `GEMINI_API_KEY` e, opcionalmente, `PORT` no ambiente do servidor).
-   - Para atualizar a versão em futuros lançamentos, siga [Versionamento Semântico](https://semver.org/lang/pt-BR/) em `package.json`, no rodapé da interface e no `CHANGELOG.md`.
+- `GEMINI_API_KEY`: **somente no servidor** (em **Settings > Secrets** no AI Studio ou nas variáveis de ambiente do Render/Node.js).
+- `VITE_AI_ENDPOINT` (opcional): sobrescreve o endpoint `/api/chat` (ver `.env.example`).
+- Para CI no GitHub, o workflow `.github/workflows/ci.yml` executa `npm run lint`, `npm run build` e `npm test` em `push` e `pull_request`.

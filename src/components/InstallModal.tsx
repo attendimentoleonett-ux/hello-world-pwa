@@ -44,7 +44,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
               {isIOS
                 ? 'Siga estes passos rápidos no Safari para adicionar o aplicativo à tela inicial.'
-                : 'Pode adicionar esta aplicação ao seu dispositivo diretamente a partir do navegador.'}
+                : 'Você pode adicionar este aplicativo ao seu dispositivo direto pelo navegador.'}
             </p>
           </div>
           <button
@@ -65,7 +65,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
                   1
                 </span>
                 <p className="text-sm leading-relaxed text-[var(--color-ink)]">
-                  Toque no botão <strong className="font-semibold">Partilhar</strong>{' '}
+                  Toque no botão <strong className="font-semibold">Compartilhar</strong>{' '}
                   <Share className="inline h-4 w-4 align-text-bottom text-[var(--color-accent)]" aria-hidden="true" />{' '}
                   na barra inferior do Safari.
                 </p>
@@ -75,7 +75,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
                   2
                 </span>
                 <p className="text-sm leading-relaxed text-[var(--color-ink)]">
-                  Deslize para baixo e escolha <strong className="font-semibold">Adicionar à tela inicial</strong>.
+                  Role para baixo e escolha <strong className="font-semibold">Adicionar à Tela de Início</strong>.
                 </p>
               </div>
               <div className="flex items-start gap-3.5 py-4">
@@ -116,7 +116,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
           onClick={onClose}
           className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-[var(--color-accent)] px-6 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
         >
-          Entendido
+          Entendi
         </button>
       </div>
     </div>

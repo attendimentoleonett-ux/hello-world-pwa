@@ -1,18 +1,31 @@
-/**
- * Endpoint backend para as chamadas de IA.
- * No Render e em desenvolvimento usa "/api/chat" local.
- * Em origens estáticas (Vercel, GitHub Pages, PWA instalado a partir
- * delas) chama o backend do Render, onde a chave Gemini vive.
- * Pode ser substituído através da variável VITE_AI_ENDPOINT.
- */
-const RENDER_BACKEND = 'https://hello-world-pwa.onrender.com/api/chat';
+const RENDER_API_BASE = 'https://hello-world-pwa.onrender.com';
 
-function defaultEndpoint(): string {
-  if (typeof window === 'undefined') return '/api/chat';
-  const host = window.location.hostname;
-  if (host === 'localhost' || host.endsWith('.onrender.com')) return '/api/chat';
-  return RENDER_BACKEND;
+function isStaticHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith('.vercel.app') || host.endsWith('.github.io');
 }
 
-export const AI_ENDPOINT =
-  import.meta.env.VITE_AI_ENDPOINT?.trim() || defaultEndpoint();
+function resolveChatEndpoint(): string {
+  const configured = import.meta.env.VITE_AI_ENDPOINT?.trim();
+  if (configured) return configured;
+  if (isStaticHost()) return `${RENDER_API_BASE}/api/chat`;
+  return '/api/chat';
+}
+
+function resolveSiblingEndpoint(chatEndpoint: string, targetPath: string): string {
+  if (chatEndpoint.endsWith('/api/chat')) {
+    return `${chatEndpoint.slice(0, -'/api/chat'.length)}${targetPath}`;
+  }
+  if (isStaticHost()) return `${RENDER_API_BASE}${targetPath}`;
+  return targetPath;
+}
+
+/**
+ * Endpoints backend configuráveis.
+ * Em origens estáticas (Vercel / GitHub Pages), usa o backend no Render por padrão.
+ * Em desenvolvimento/produção integrada, usa rotas relativas (/api/*).
+ */
+export const AI_ENDPOINT = resolveChatEndpoint();
+export const TTS_ENDPOINT = resolveSiblingEndpoint(AI_ENDPOINT, '/api/tts');
+export const CLIENT_ERROR_ENDPOINT = resolveSiblingEndpoint(AI_ENDPOINT, '/api/client-error');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AI_ENDPOINT } from '../lib/config';
-import { reportClientError } from '../lib/observability';
+import type { PlaybackRate } from '../components/VoiceMessagePlayer';
+import { AI_ENDPOINT, TTS_ENDPOINT } from '../lib/config';
 import {
   clearAllMemory,
   DEFAULT_PREFERENCES,
@@ -12,6 +12,7 @@ import {
   type StorageBackend,
   type UserPreferences,
 } from '../lib/memoryStore';
+import { reportClientError } from '../lib/observability';
 
 const ALLOWED_AUDIO_MIMES = new Set([
   'audio/wav',
@@ -22,6 +23,8 @@ const ALLOWED_AUDIO_MIMES = new Set([
   'audio/webm',
 ]);
 
+const SPEED_CYCLE: PlaybackRate[] = [1, 1.5, 2];
+
 function createMessageId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -31,9 +34,9 @@ function createMessageId(): string {
 
 function getFriendlyNetworkError(): string {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return 'Está sem ligação à internet. A conversa guardada continua disponível, mas é necessário estar online para obter novas respostas da IA.';
+    return 'Você está sem conexão com a internet. A conversa salva continua disponível, mas é preciso estar online para receber novas respostas da IA.';
   }
-  return `Não foi possível contactar o endpoint de IA (${AI_ENDPOINT}). Verifique se o servidor está ativo e tente novamente.`;
+  return `Não foi possível conectar ao endpoint de IA (${AI_ENDPOINT}). Verifique se o servidor está ativo e tente novamente.`;
 }
 
 function createAudioBlobUrl(base64Data: string, mimeType: string): string | null {
@@ -60,16 +63,35 @@ export function useChatMemory() {
   const [error, setError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+
+  const [activeAudioMessageId, setActiveAudioMessageId] = useState<string | null>(null);
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
+  const [audioLoadingMessageId, setAudioLoadingMessageId] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState<PlaybackRate>(1);
 
   const noticeTimeoutRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const activeRunIdRef = useRef(0);
+  const playbackRateRef = useRef<PlaybackRate>(1);
+
+  useEffect(() => {
+    playbackRateRef.current = playbackRate;
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
 
   const stopAudio = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
+      audioRef.current.ontimeupdate = null;
+      audioRef.current.onloadedmetadata = null;
+      audioRef.current.onpause = null;
+      audioRef.current.onplay = null;
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
       audioRef.current = null;
@@ -78,31 +100,58 @@ export function useChatMemory() {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = null;
     }
+    setActiveAudioMessageId(null);
     setPlayingMessageId(null);
+    setCurrentTime(0);
+    setDuration(0);
   }, []);
 
-  const playAudio = useCallback(
-    async (message: ChatMessage) => {
-      if (!message.audioBase64 || !message.audioMimeType) return;
-
-      // Toggle off if the same message is already playing
-      if (playingMessageId === message.id) {
-        stopAudio();
-        return;
-      }
+  const loadAudioElement = useCallback(
+    (message: ChatMessage): HTMLAudioElement | null => {
+      if (!message.audioBase64 || !message.audioMimeType) return null;
 
       stopAudio();
 
       const blobUrl = createAudioBlobUrl(message.audioBase64, message.audioMimeType);
-      if (!blobUrl) return;
+      if (!blobUrl) return null;
 
       const audio = new Audio(blobUrl);
+      audio.playbackRate = playbackRateRef.current;
       audioRef.current = audio;
       audioUrlRef.current = blobUrl;
+      setActiveAudioMessageId(message.id);
+      setCurrentTime(0);
+      setDuration(0);
+
+      audio.onloadedmetadata = () => {
+        if (audioRef.current === audio && Number.isFinite(audio.duration) && audio.duration > 0) {
+          setDuration(audio.duration);
+        }
+      };
+
+      audio.ontimeupdate = () => {
+        if (audioRef.current === audio) {
+          setCurrentTime(audio.currentTime);
+        }
+      };
+
+      audio.onplay = () => {
+        if (audioRef.current === audio) {
+          setPlayingMessageId(message.id);
+        }
+      };
+
+      audio.onpause = () => {
+        if (audioRef.current === audio) {
+          setPlayingMessageId(null);
+        }
+      };
 
       audio.onended = () => {
         if (audioRef.current === audio) {
-          stopAudio();
+          setPlayingMessageId(null);
+          setCurrentTime(0);
+          audio.currentTime = 0;
         }
       };
 
@@ -112,18 +161,67 @@ export function useChatMemory() {
         }
       };
 
+      return audio;
+    },
+    [stopAudio]
+  );
+
+  const playAudio = useCallback(
+    async (message: ChatMessage, options?: { autoPlay?: boolean }) => {
+      if (!message.audioBase64 || !message.audioMimeType) return;
+
+      // Toggle pause/resume if the same message is already loaded (unless forced autoPlay)
+      if (!options?.autoPlay && activeAudioMessageId === message.id && audioRef.current) {
+        if (playingMessageId === message.id) {
+          audioRef.current.pause();
+          return;
+        }
+        try {
+          audioRef.current.playbackRate = playbackRateRef.current;
+          await audioRef.current.play();
+        } catch {
+          setPlayingMessageId(null);
+        }
+        return;
+      }
+
+      const audio = loadAudioElement(message);
+      if (!audio) return;
+
       try {
-        setPlayingMessageId(message.id);
         await audio.play();
       } catch {
-        // Autoplay may be blocked by browser policy; keep replay button ready
+        // Autoplay pode ser bloqueado pelo navegador; o player permanece pronto
         if (audioRef.current === audio) {
-          stopAudio();
+          setPlayingMessageId(null);
         }
       }
     },
-    [playingMessageId, stopAudio]
+    [activeAudioMessageId, loadAudioElement, playingMessageId]
   );
+
+  const seekAudio = useCallback(
+    (message: ChatMessage, timeSeconds: number) => {
+      const clamped = Math.max(0, timeSeconds);
+      if (activeAudioMessageId !== message.id || !audioRef.current) {
+        const audio = loadAudioElement(message);
+        if (!audio) return;
+        audio.currentTime = clamped;
+        setCurrentTime(clamped);
+        return;
+      }
+      audioRef.current.currentTime = clamped;
+      setCurrentTime(clamped);
+    },
+    [activeAudioMessageId, loadAudioElement]
+  );
+
+  const cyclePlaybackRate = useCallback(() => {
+    setPlaybackRate((prev) => {
+      const idx = SPEED_CYCLE.indexOf(prev);
+      return SPEED_CYCLE[(idx + 1) % SPEED_CYCLE.length];
+    });
+  }, []);
 
   const showNotice = useCallback((text: string) => {
     setStatusNotice(text);
@@ -146,6 +244,7 @@ export function useChatMemory() {
     });
     return () => {
       active = false;
+      activeRunIdRef.current += 1;
       if (noticeTimeoutRef.current) {
         window.clearTimeout(noticeTimeoutRef.current);
       }
@@ -166,8 +265,82 @@ export function useChatMemory() {
     [preferences]
   );
 
+  const fetchAudioInBackground = useCallback(
+    async (assistantMessage: ChatMessage, runId: number) => {
+      setAudioLoadingMessageId(assistantMessage.id);
+      try {
+        const ttsResponse = await fetch(TTS_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: assistantMessage.content.slice(0, 400) }),
+        });
+
+        if (!ttsResponse.ok) {
+          reportClientError({
+            message: `Erro HTTP ${ttsResponse.status} ao gerar áudio TTS`,
+            source: 'tts_fetch',
+            context: 'tts_http_error',
+            status: ttsResponse.status,
+          });
+          return;
+        }
+
+        const payload = (await ttsResponse.json()) as {
+          audioBase64?: unknown;
+          audioMimeType?: unknown;
+        };
+
+        if (activeRunIdRef.current !== runId) return;
+
+        const audioBase64 =
+          typeof payload.audioBase64 === 'string' && payload.audioBase64.trim()
+            ? payload.audioBase64.trim()
+            : undefined;
+        const rawMime =
+          typeof payload.audioMimeType === 'string'
+            ? payload.audioMimeType.trim().toLowerCase()
+            : undefined;
+        const audioMimeType =
+          audioBase64 && rawMime && ALLOWED_AUDIO_MIMES.has(rawMime)
+            ? rawMime
+            : undefined;
+
+        if (!audioBase64 || !audioMimeType) return;
+
+        const updatedMessage: ChatMessage = {
+          ...assistantMessage,
+          audioBase64,
+          audioMimeType,
+        };
+
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantMessage.id ? updatedMessage : m))
+        );
+        await saveMessage(updatedMessage);
+
+        if (activeRunIdRef.current === runId) {
+          void playAudio(updatedMessage, { autoPlay: true });
+        }
+      } catch (err) {
+        reportClientError({
+          message: err instanceof Error ? err.message : 'Falha de rede ao chamar /api/tts',
+          source: 'tts_fetch',
+          context: 'tts_network_error',
+        });
+      } finally {
+        setAudioLoadingMessageId((current) =>
+          current === assistantMessage.id ? null : current
+        );
+      }
+    },
+    [playAudio]
+  );
+
   const requestReply = useCallback(
     async (promptText: string, historyForRequest: ChatMessage[]) => {
+      const runId = activeRunIdRef.current + 1;
+      activeRunIdRef.current = runId;
+
       setIsSending(true);
       setError(null);
       setLastFailedPrompt(null);
@@ -192,6 +365,7 @@ export function useChatMemory() {
         let payload: {
           reply?: unknown;
           error?: unknown;
+          audioPending?: unknown;
           audioBase64?: unknown;
           audioMimeType?: unknown;
         } | null = null;
@@ -199,6 +373,7 @@ export function useChatMemory() {
           payload = (await response.json()) as {
             reply?: unknown;
             error?: unknown;
+            audioPending?: unknown;
             audioBase64?: unknown;
             audioMimeType?: unknown;
           };
@@ -210,8 +385,13 @@ export function useChatMemory() {
           const serverError =
             payload && typeof payload.error === 'string' && payload.error.trim()
               ? payload.error
-              : `O endpoint de IA devolveu um erro (${response.status}).`;
-          reportClientError('chat_http_error', `${response.status} ${serverError}`);
+              : `O endpoint de IA retornou um erro (${response.status}).`;
+          reportClientError({
+            message: serverError,
+            source: 'chat_fetch',
+            context: 'chat_http_error',
+            status: response.status,
+          });
           setError(serverError);
           setLastFailedPrompt(promptText);
           return;
@@ -221,22 +401,28 @@ export function useChatMemory() {
           payload && typeof payload.reply === 'string' ? payload.reply.trim() : '';
 
         if (!replyText) {
+          reportClientError({
+            message: 'Resposta vazia recebida de /api/chat',
+            source: 'chat_fetch',
+            context: 'chat_empty_reply',
+            status: response.status,
+          });
           setError('A resposta recebida do servidor estava vazia. Tente novamente.');
           setLastFailedPrompt(promptText);
           return;
         }
 
-        const audioBase64 =
+        const inlineAudioBase64 =
           payload && typeof payload.audioBase64 === 'string' && payload.audioBase64.trim()
             ? payload.audioBase64.trim()
             : undefined;
-        const rawMime =
+        const inlineRawMime =
           payload && typeof payload.audioMimeType === 'string'
             ? payload.audioMimeType.trim().toLowerCase()
             : undefined;
-        const audioMimeType =
-          audioBase64 && rawMime && ALLOWED_AUDIO_MIMES.has(rawMime)
-            ? rawMime
+        const inlineAudioMime =
+          inlineAudioBase64 && inlineRawMime && ALLOWED_AUDIO_MIMES.has(inlineRawMime)
+            ? inlineRawMime
             : undefined;
 
         const assistantMessage: ChatMessage = {
@@ -244,42 +430,32 @@ export function useChatMemory() {
           role: 'assistant',
           content: replyText,
           createdAt: Date.now(),
-          ...(audioBase64 && audioMimeType ? { audioBase64, audioMimeType } : {}),
+          ...(inlineAudioBase64 && inlineAudioMime
+            ? { audioBase64: inlineAudioBase64, audioMimeType: inlineAudioMime }
+            : {}),
         };
 
         setMessages((prev) => [...prev, assistantMessage]);
         await saveMessage(assistantMessage);
 
-        if (assistantMessage.audioBase64 && assistantMessage.audioMimeType) {
-          void playAudio(assistantMessage);
-        } else {
-          // Áudio em segundo plano: texto já está na tela, voz chega depois.
-          void (async () => {
-            try {
-              const ttsEndpoint = AI_ENDPOINT.replace(/\/api\/chat$/, '/api/tts');
-              const r = await fetch(ttsEndpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: replyText }),
-              });
-              if (!r.ok) { reportClientError('tts_http_error', String(r.status)); return; }
-              const a = (await r.json()) as { audioBase64?: string; audioMimeType?: string };
-              if (!a.audioBase64) return;
-              const withAudio: ChatMessage = { ...assistantMessage, audioBase64: a.audioBase64, audioMimeType: a.audioMimeType ?? 'audio/wav' };
-              setMessages((prev) => prev.map((m) => (m.id === withAudio.id ? withAudio : m)));
-              await saveMessage(withAudio);
-              void playAudio(withAudio);
-            } catch { reportClientError('tts_fetch_error', 'falha ao buscar áudio'); }
-          })();
+        if (inlineAudioBase64 && inlineAudioMime) {
+          void playAudio(assistantMessage, { autoPlay: true });
+        } else if (payload?.audioPending === true) {
+          void fetchAudioInBackground(assistantMessage, runId);
         }
-      } catch {
+      } catch (err) {
+        reportClientError({
+          message: err instanceof Error ? err.message : 'Falha de rede ao chamar /api/chat',
+          source: 'chat_fetch',
+          context: 'chat_network_error',
+        });
         setError(getFriendlyNetworkError());
         setLastFailedPrompt(promptText);
       } finally {
         setIsSending(false);
       }
     },
-    [playAudio, preferences.tone, preferences.userName]
+    [fetchAudioInBackground, playAudio, preferences.tone, preferences.userName]
   );
 
   const sendMessage = useCallback(
@@ -315,7 +491,9 @@ export function useChatMemory() {
   }, [isSending, lastFailedPrompt, messages, requestReply, stopAudio]);
 
   const clearMemory = useCallback(async () => {
+    activeRunIdRef.current += 1;
     stopAudio();
+    setAudioLoadingMessageId(null);
     await clearAllMemory();
     setMessages([]);
     setPreferences({ ...DEFAULT_PREFERENCES });
@@ -333,12 +511,19 @@ export function useChatMemory() {
     error,
     statusNotice,
     lastFailedPrompt,
+    activeAudioMessageId,
     playingMessageId,
+    audioLoadingMessageId,
+    currentTime,
+    duration,
+    playbackRate,
     sendMessage,
     retryLastMessage,
     updatePreferences,
     clearMemory,
     playAudio,
+    seekAudio,
+    cyclePlaybackRate,
     stopAudio,
   };
 }

@@ -19,7 +19,7 @@ export default defineConfig(() => {
           name: 'Hello World',
           short_name: 'Hello World',
           description: 'Uma aplicação Hello World simples, rápida e instalável em português, com suporte offline.',
-          lang: 'pt',
+          lang: 'pt-BR',
           start_url: '.',
           scope: '.',
           display: 'standalone',

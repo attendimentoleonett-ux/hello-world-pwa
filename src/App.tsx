@@ -96,14 +96,14 @@ export default function App() {
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--color-ink-muted)] sm:text-lg">
-            Bem-vindo ao Hello World. Uma aplicação web simples, leve e bonita, com conversa com IA embarcada e memória local no navegador — pronta para instalar e funcionar offline.
+            Bem-vindo ao Hello World. Um aplicativo web simples, leve e bonito, com conversa com IA em português brasileiro e memória local no navegador — pronto para instalar na tela inicial e funcionar offline.
           </p>
 
           <div className="mt-8 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
             {isInstalled ? (
               <div className="flex min-h-[48px] items-center gap-2.5 text-sm font-medium text-[var(--color-accent)]">
                 <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>Aplicação instalada neste dispositivo</span>
+                <span>Aplicativo instalado neste dispositivo</span>
               </div>
             ) : (
               <button
@@ -114,10 +114,10 @@ export default function App() {
                 <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   {isInstallable
-                    ? 'Instalar aplicação'
+                    ? 'Instalar aplicativo'
                     : isIOS
                       ? 'Instalar no iPhone ou iPad'
-                      : 'Como instalar esta aplicação'}
+                      : 'Como instalar este aplicativo'}
                 </span>
               </button>
             )}
@@ -154,12 +154,19 @@ export default function App() {
           statusNotice={chat.statusNotice}
           canRetry={Boolean(chat.lastFailedPrompt)}
           isOnline={isOnline}
+          activeAudioMessageId={chat.activeAudioMessageId}
           playingMessageId={chat.playingMessageId}
+          audioLoadingMessageId={chat.audioLoadingMessageId}
+          currentTime={chat.currentTime}
+          duration={chat.duration}
+          playbackRate={chat.playbackRate}
           onSendMessage={chat.sendMessage}
           onRetry={chat.retryLastMessage}
           onUpdatePreferences={chat.updatePreferences}
           onClearMemory={chat.clearMemory}
           onPlayAudio={chat.playAudio}
+          onSeekAudio={chat.seekAudio}
+          onCyclePlaybackRate={chat.cyclePlaybackRate}
           onStopAudio={chat.stopAudio}
         />
 
@@ -174,7 +181,7 @@ export default function App() {
                 01. Instalável na tela inicial
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                Adicione o ícone ao celular ou computador para abrir diretamente numa janela própria, sem barras do navegador.
+                Adicione o ícone ao celular ou computador para abrir diretamente em uma janela própria, sem barras do navegador.
               </p>
             </div>
 
@@ -183,7 +190,7 @@ export default function App() {
                 02. Memória local persistente
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                O histórico da conversa e as suas preferências ficam guardados em IndexedDB no seu navegador, com opção clara para limpar tudo.
+                O histórico da conversa e suas preferências ficam salvos em IndexedDB no seu navegador, com opção clara para limpar tudo.
               </p>
             </div>
 
@@ -192,7 +199,7 @@ export default function App() {
                 03. Respostas em texto e voz
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                O assistente responde em português e lê automaticamente em áudio quando disponível, sempre através do servidor.
+                O assistente responde em português brasileiro com player de voz, velocidade ajustável e transcrição opcional.
               </p>
             </div>
           </div>
@@ -201,8 +208,8 @@ export default function App() {
 
       <footer className="pb-safe border-t border-[var(--color-hairline)]/80">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 py-6 text-xs text-[var(--color-ink-muted)] sm:flex-row sm:px-8">
-          <span>Hello World · Aplicação web progressiva</span>
-          <span className="tabular-nums">v0.4.1 · 2026</span>
+          <span>Hello World · Aplicativo web progressivo</span>
+          <span className="tabular-nums">v0.5.0 · 2026</span>
         </div>
       </footer>
 

@@ -1,52 +1,61 @@
 # Changelog
 
-Todas as alterações relevantes deste projeto serão documentadas neste ficheiro.
+Todas as alterações relevantes deste projeto serão documentadas neste arquivo.
 
-O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [0.5.0] - 2026-12-27
+
+### Adicionado
+- **Indicador animado "Gerando voz…"**: enquanto o áudio TTS está sendo gerado em segundo plano, a bolha do assistente exibe uma animação de onda sonora (respeitando `prefers-reduced-motion`) que desaparece automaticamente quando o áudio fica pronto ou se o TTS falhar.
+- **Player de voz estilo WhatsApp/Muse**: quando há áudio disponível, a bolha do assistente exibe o player como elemento principal com botão play/pause, barra de progresso clicável e operável por teclado (seek), tempo atual/total em algarismos tabulares e botão de velocidade alternando `1x → 1.5x → 2x`.
+- **Transcrição recolhível**: botão discreto **Ver texto** / **Ocultar texto** recolhido por padrão quando há áudio, mantendo o texto completo como fallback quando o TTS falha.
+- **Testes Playwright atualizados para v0.5.0**: simulação de atraso em `/api/tts` verificando a animação **Gerando voz…**, surgimento do player com seek e velocidade, alternância da transcrição e persistência em IndexedDB.
+
+### Alterado
+- Versão atualizada para `0.5.0` em `package.json`, no rodapé da interface, em `/api/health` e no `README.md`.
 
 ## [0.4.1] - 2026-12-27
 
-### Corrigido
-- **Cota de TTS**: modelo principal estourou 10/dia e o fallback levou 36,8s. Agora pool de 4 modelos TTS com cotas separadas; modelo esgotado é marcado e pulado. Eventos `tts_model_ok`, `tts_model_exhausted`, `tts_model_failed`.
+### Alterado
+- **Sincronização completa com produção (`v0.4.1`)**: alinhamento de versão em `package.json`, rodapé da interface, resposta de `/api/health`, `README.md` e testes Playwright.
+- **Testes E2E e regressão atualizados**: cobertura para textos em português brasileiro (`mensagens salvas`, `Lembrando`, `Conectado à internet`, `Falando…`), fluxo desacoplado `/api/chat` (`audioPending: true`) + `/api/tts`, fallback silencioso quando `/api/tts` falha e verificação dos endpoints `/api/health`, `/api/observability` e `/api/client-error`.
 
 ## [0.4.0] - 2026-12-27
 
+### Adicionado
+- **Baixa latência com áudio em segundo plano**: `POST /api/chat` passa a responder imediatamente com `{ reply, audioPending: true }`, enquanto o frontend busca o áudio via `POST /api/tts { text }` em segundo plano e reproduz assim que chegar.
+- **Pool resiliente de TTS**: suporte sequencial a `gemini-3.8-flash-lite-tts`, `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview` (Interactions API, `pt-BR`, voz `Kore`) e fallback `gemini-2.5-flash-preview-tts` (`generateContent`). Modelos com erro `429`/cota esgotada são marcados como esgotados e pulados automaticamente.
+
 ### Alterado
-- **Latência**: `/api/chat` devolve o texto imediatamente e o áudio é gerado em segundo plano via `POST /api/tts`, tocando ao chegar. Respostas limitadas a 3 frases curtas e texto falado a 400 caracteres. Eventos `chat_ok`, `tts_ok` e `tts_failed` com latência separada.
+- Respostas de texto instruídas para no máximo **3 frases curtas** e áudio falado limitado a **400 caracteres**.
 
 ## [0.3.0] - 2026-12-27
 
 ### Adicionado
-- **Observabilidade**: logs estruturados JSON no servidor (chat_request, chat_ok_audio, chat_ok_text_only, chat_error, tts_primary_failed, tts_fallback_failed, client_error), contadores e eventos recentes em `GET /api/observability`, versão em `GET /api/health` e reporte de erros do cliente (window error, unhandled rejection, erro HTTP do chat) via `POST /api/client-error`.
-
-## [0.2.2] - 2026-12-27
-
-### Corrigido
-- **Português brasileiro**: TTS estava configurado como `pt-PT`; agora `pt-BR` com sotaque brasileiro, instrução do assistente em pt-BR e textos da interface localizados (celular, tela inicial, mensagens salvas).
+- **Observabilidade estruturada**: logs JSON para `chat_request`, `chat_ok`, `chat_error`, `tts_ok`, `tts_failed`, `tts_model_ok`, `tts_model_exhausted`, `tts_model_failed` e `client_error`.
+- **Novos endpoints**: `GET /api/observability` (contadores, modelos esgotados e eventos recentes), `GET /api/health` (com `version` e `startedAt`) e `POST /api/client-error`.
+- **Reporte de erros do cliente**: envio automático de `window.error`, `unhandledrejection` e erros HTTP do chat/TTS para `/api/client-error`.
 
 ## [0.2.1] - 2026-12-27
 
-### Corrigido
-- **Endpoint de IA em origens estáticas**: PWA instalado a partir da Vercel/GitHub Pages chamava `/api/chat` na própria origem e recebia 404. Agora chama o backend do Render nessas origens, com CORS no servidor.
+### Adicionado
+- **Suporte a origens estáticas e CORS**: em hospedagens estáticas (`*.vercel.app`, `*.github.io`), o frontend aponta automaticamente para `https://hello-world-pwa.onrender.com/api/chat`; servidor configurado com CORS liberado em `/api/*`.
+
+### Alterado
+- **Português brasileiro (`pt-BR`)**: síntese de voz configurada com `language: "pt-BR"` e sotaque brasileiro, instrução do assistente em `pt-BR` (*você*, *celular*, *aplicativo*, *tela inicial*) e interface totalmente localizada (`mensagens salvas`, `Falando…`, `tela inicial`, `Conectado à internet`).
+- Correção do erro `SendBeforeConnectError: send was called before connect` no cliente Vite em modo middleware mantida intacta.
 
 ## [0.2.0] - 2026-12-27
 
 ### Adicionado
-- **Resposta em áudio (TTS)**: o servidor `POST /api/chat` passa a usar `gemini-3.5-flash-lite` para gerar o texto e sintetiza a resposta falada (limitada a 800 caracteres) com `gemini-3.8-flash-lite-tts` e voz `Kore` (com fallback para `gemini-2.5-flash-preview-tts`), devolvendo `{ reply, audioBase64, audioMimeType: "audio/wav" }`.
-- **Conversão segura PCM → WAV no servidor**: caso o modelo devolva PCM 24kHz sem cabeçalho, o servidor encapsula os bytes num ficheiro WAV válido antes de responder. Se o TTS falhar ou atingir cota, o endpoint responde apenas `{ reply }` sem interromper o chat.
-- **Reprodução automática e controlos no frontend**: reprodução automática ao receber áudio, indicador visual **A falar…** com opção **Parar**, botão **Ouvir de novo** em cada resposta do assistente com áudio e persistência opcional do áudio em IndexedDB (com stripping automático no fallback `localStorage`).
-- **Testes Playwright atualizados**: cobertura E2E para resposta com áudio WAV válido (botão de reproduzir visível) e resposta sem áudio (fallback em texto), além da validação da versão `v0.2.0` no rodapé.
-
-### Alterado
-- Versão atualizada para `0.2.0` em `package.json`, no rodapé da interface e no `README.md`.
+- **Resposta em áudio (TTS)**: síntese de voz no servidor com voz `Kore` e conversão segura PCM 24kHz → WAV, reprodução automática no frontend, botão de reproduzir novamente e indicador de fala.
+- **Persistência opcional de áudio em IndexedDB** (com remoção automática no fallback `localStorage`).
 
 ## [0.1.0] - 2026-12-27
 
 ### Adicionado
-- **PWA instalável**: manifesto web (`manifest.webmanifest`) válido em modo `standalone`, `theme_color`, `background_color`, ícones PNG (192×192, 512×512 normal e maskable, e 180×180 para iOS), meta tags de PWA e convite de instalação dentro da página com instruções para iOS e outros navegadores.
-- **Suporte offline**: service worker registado automaticamente via `vite-plugin-pwa`, com cache dos recursos estáticos da aplicação e exclusão explícita de `/api/*` do cache.
-- **IA embarcada**: área de conversa integrada dentro da página, com histórico de mensagens visível, sugestões rápidas de arranque, estados de carregamento e tratamento gracioso de erros e falta de ligação.
-- **Endpoint backend configurável**: rota `POST /api/chat` em `server.ts` com integração Gemini no servidor (chave lida apenas de `GEMINI_API_KEY` em variável de ambiente do servidor) e suporte para `VITE_AI_ENDPOINT`.
-- **Memória persistente local**: armazenamento no navegador via IndexedDB (com fallback automático para `localStorage`) para nome do utilizador, tom preferido das respostas e histórico da conversa entre visitas, mais botão **Limpar memória** com confirmação dentro da página.
-- **Versionamento inicial**: versão `v0.1.0` registada em `package.json`, exibida no rodapé da interface e documentada neste ficheiro.
-- **Testes automatizados e CI**: suite E2E e de regressão com Playwright cobrindo carregamento, manifesto PWA, service worker, área de IA, memória persistente, limpeza de memória e responsividade móvel/desktop, além do workflow do GitHub Actions em `.github/workflows/ci.yml`.
+- **PWA instalável**: manifesto web (`manifest.webmanifest`) válido em modo `standalone`, ícones PNG (192×192, 512×512 normal e maskable, e 180×180 para iOS), meta tags de PWA e convite de instalação.
+- **Suporte offline**: service worker registado automaticamente via `vite-plugin-pwa`, com exclusão explícita de `/api/*`.
+- **IA embarcada e memória persistente local**: histórico de conversa visível, preferências de nome e tom salvas em IndexedDB, botão **Limpar memória** com confirmação inline.
+- **Testes automatizados e CI**: suite Playwright (E2E + regressão) e workflow do GitHub Actions em `.github/workflows/ci.yml`.

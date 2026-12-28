@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -8,32 +8,38 @@ import { GoogleGenAI } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function readAppVersion(): string {
+  try {
+    const pkgPath = path.resolve(__dirname, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: unknown };
+    return typeof pkg.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '0.4.1';
+  } catch {
+    return '0.4.1';
+  }
+}
+
+const APP_VERSION = readAppVersion();
+const STARTED_AT = new Date().toISOString();
+const STARTED_AT_MS = Date.now();
+
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_HISTORY_ITEMS = 20;
 const MAX_NAME_LENGTH = 60;
 const MAX_TTS_LENGTH = 400;
+const MAX_OBSERVABILITY_EVENTS = 100;
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
-const PRIMARY_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
-const FALLBACK_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+const INTERACTIONS_TTS_MODELS = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-3.1-flash-tts-preview',
+] as const;
+const FALLBACK_CONTENT_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
 const TTS_VOICE = 'Kore';
+const TTS_LANGUAGE = 'pt-BR';
 const PCM_SAMPLE_RATE = 24000;
-
-
-// ---- Observabilidade: logs estruturados, contadores e eventos recentes ----
-const APP_VERSION = '0.4.1';
-const startedAt = new Date().toISOString();
-const counters: Record<string, number> = {};
-const recentEvents: Array<Record<string, unknown>> = [];
-function observe(event: string, data: Record<string, unknown> = {}) {
-  counters[event] = (counters[event] ?? 0) + 1;
-  const entry = { ts: new Date().toISOString(), event, ...data };
-  recentEvents.push(entry);
-  if (recentEvents.length > 100) recentEvents.shift();
-  console.log(JSON.stringify(entry));
-}
 
 const serverApiKey = process.env.GEMINI_API_KEY?.trim();
 
@@ -56,6 +62,23 @@ const audioAi = serverApiKey
 
 type ResponseTone = 'amigavel' | 'direto' | 'criativo';
 
+type ObservabilityEventName =
+  | 'chat_request'
+  | 'chat_ok'
+  | 'chat_error'
+  | 'tts_ok'
+  | 'tts_failed'
+  | 'tts_model_ok'
+  | 'tts_model_exhausted'
+  | 'tts_model_failed'
+  | 'client_error';
+
+interface ObservabilityEvent {
+  ts: string;
+  event: ObservabilityEventName;
+  [key: string]: unknown;
+}
+
 interface HistoryMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -67,13 +90,56 @@ interface ChatRequestBody {
   preferences?: unknown;
 }
 
+interface TtsRequestBody {
+  text?: unknown;
+}
+
+interface ClientErrorBody {
+  message?: unknown;
+  source?: unknown;
+  stack?: unknown;
+  context?: unknown;
+  status?: unknown;
+  url?: unknown;
+}
+
 interface SynthesizedAudio {
   audioBase64: string;
   audioMimeType: 'audio/wav';
+  model: string;
+}
+
+const counters: Record<ObservabilityEventName, number> = {
+  chat_request: 0,
+  chat_ok: 0,
+  chat_error: 0,
+  tts_ok: 0,
+  tts_failed: 0,
+  tts_model_ok: 0,
+  tts_model_exhausted: 0,
+  tts_model_failed: 0,
+  client_error: 0,
+};
+
+const recentEvents: ObservabilityEvent[] = [];
+const exhaustedTtsModels = new Set<string>();
+
+function recordEvent(event: ObservabilityEventName, details: Record<string, unknown> = {}): void {
+  counters[event] = (counters[event] ?? 0) + 1;
+  const entry: ObservabilityEvent = {
+    ts: new Date().toISOString(),
+    event,
+    ...details,
+  };
+  recentEvents.push(entry);
+  if (recentEvents.length > MAX_OBSERVABILITY_EVENTS) {
+    recentEvents.shift();
+  }
+  console.log(JSON.stringify(entry));
 }
 
 const TONE_INSTRUCTIONS: Record<ResponseTone, string> = {
-  amigavel: 'Use um tom caloroso, claro, acessível e prestativo.',
+  amigavel: 'Use um tom caloroso, claro, acolhedor e prestativo.',
   direto: 'Use um tom objetivo, conciso e direto ao ponto, sem rodeios.',
   criativo: 'Use um tom imaginativo, expressivo e inspirador, mantendo a clareza.',
 };
@@ -112,10 +178,11 @@ function parsePreferences(raw: unknown): { userName: string; tone: ResponseTone 
 
 function buildSystemInstruction(userName: string, tone: ResponseTone): string {
   const parts = [
-    'Você é o assistente integrado ao aplicativo PWA "Hello World".',
-    'Responda sempre em português brasileiro (pt-BR), com vocabulário e construções do Brasil: use você, celular, aplicativo; nunca use português de Portugal (nada de telemóvel, utilizador, ecrã, fixe).',
+    'Você é o assistente integrado no aplicativo PWA "Hello World".',
+    'Responda sempre em português brasileiro (pt-BR) natural, usando termos como você, celular, aplicativo e tela inicial.',
+    'Responda em no máximo 3 frases curtas.',
     TONE_INSTRUCTIONS[tone],
-    'Responda de forma concisa, no máximo 3 frases curtas, para a voz chegar rápido. Mantenha as respostas em texto simples e bem estruturado, fáceis de ler e ouvir no celular. Você responde também em áudio, então fale como quem conversa.',
+    'Mantenha as respostas em texto simples, fáceis de ler e ouvir no celular.',
   ];
   if (userName) {
     parts.push(`O nome do usuário é "${userName}". Use-o de forma natural quando fizer sentido.`);
@@ -128,9 +195,9 @@ function buildInput(message: string, history: HistoryMessage[]): string {
     return message;
   }
   const transcript = history
-    .map((entry) => `${entry.role === 'user' ? 'Utilizador' : 'Assistente'}: ${entry.content}`)
+    .map((entry) => `${entry.role === 'user' ? 'Usuário' : 'Assistente'}: ${entry.content}`)
     .join('\n\n');
-  return `Histórico recente da conversa:\n${transcript}\n\nNova mensagem do utilizador: ${message}`;
+  return `Histórico recente da conversa:\n${transcript}\n\nNova mensagem do usuário: ${message}`;
 }
 
 function truncateForSpeech(text: string, maxLength = MAX_TTS_LENGTH): string {
@@ -156,8 +223,8 @@ function pcmToWavBuffer(
   header.writeUInt32LE(36 + dataSize, 4);
   header.write('WAVE', 8, 'ascii');
   header.write('fmt ', 12, 'ascii');
-  header.writeUInt32LE(16, 16); // PCM subchunk size
-  header.writeUInt16LE(1, 20); // PCM format
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
   header.writeUInt16LE(numChannels, 22);
   header.writeUInt32LE(sampleRate, 24);
   header.writeUInt32LE(byteRate, 28);
@@ -191,69 +258,6 @@ function parseSampleRateFromMime(mimeType?: string): number {
     : PCM_SAMPLE_RATE;
 }
 
-// Pool de modelos TTS: cada um tem cota gratuita própria (10/dia).
-// Modelo que estoura cota é marcado e pulado nas próximas chamadas.
-const TTS_POOL = [
-  'gemini-3.8-flash-lite-tts',
-  'gemini-3.8-flash-tts',
-  'gemini-3.1-flash-tts-preview',
-  'gemini-2.5-flash-preview-tts',
-];
-const exhaustedTtsModels = new Set<string>();
-
-async function synthesizeWithModel(model: string, spokenText: string): Promise<SynthesizedAudio | null> {
-  if (!audioAi) return null;
-  if (model.startsWith('gemini-2.5')) {
-    const r = await audioAi.models.generateContent({
-      model,
-      contents: `Fale exatamente o texto a seguir, em português brasileiro, com sotaque brasileiro natural: ${spokenText}`,
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } },
-      },
-    });
-    const inline = r.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
-    if (inline?.data) {
-      return { audioBase64: ensureWavBase64(inline.data, parseSampleRateFromMime(inline.mimeType)), audioMimeType: 'audio/wav' };
-    }
-    return null;
-  }
-  const interaction = await audioAi.interactions.create({
-    model,
-    input: [{ type: 'text', text: spokenText, annotations: [{ type: 'speech_metadata', style: 'Voz feminina natural e clara em português brasileiro, com sotaque brasileiro, lendo exatamente o texto fornecido.' }] }],
-    response_format: { type: 'audio' },
-    generation_config: { speech_config: [{ language: 'pt-BR', voice: TTS_VOICE }] },
-    store: false,
-  });
-  const audio = interaction.output_audio;
-  if (audio?.data) {
-    return { audioBase64: ensureWavBase64(audio.data, parseSampleRateFromMime(audio.mime_type)), audioMimeType: 'audio/wav' };
-  }
-  return null;
-}
-
-async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | null> {
-  if (!audioAi) return null;
-  const spokenText = truncateForSpeech(replyText, MAX_TTS_LENGTH);
-  if (!spokenText) return null;
-  for (const model of TTS_POOL) {
-    if (exhaustedTtsModels.has(model)) continue;
-    try {
-      const audio = await synthesizeWithModel(model, spokenText);
-      if (audio) { observe('tts_model_ok', { model }); return audio; }
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('429') || msg.toLowerCase().includes('rate limit') || msg.toLowerCase().includes('quota')) {
-        exhaustedTtsModels.add(model);
-        observe('tts_model_exhausted', { model, error: msg.slice(0, 200) });
-      } else {
-        observe('tts_model_failed', { model, error: msg.slice(0, 200) });
-      }
-    }
-  }
-  return null;
-}
-
 function extractErrorStatus(error: unknown): number {
   if (error && typeof error === 'object') {
     const status = (error as { status?: unknown }).status;
@@ -264,14 +268,151 @@ function extractErrorStatus(error: unknown): number {
   return 502;
 }
 
+function isQuotaExhaustedError(error: unknown): boolean {
+  const status = extractErrorStatus(error);
+  if (status === 429) return true;
+  if (error instanceof Error) {
+    return /429|RESOURCE_EXHAUSTED|quota/i.test(error.message);
+  }
+  return false;
+}
+
+async function synthesizeSpeechPool(rawText: string): Promise<SynthesizedAudio | null> {
+  if (!audioAi) return null;
+  const spokenText = truncateForSpeech(rawText, MAX_TTS_LENGTH);
+  if (!spokenText) return null;
+
+  for (const model of INTERACTIONS_TTS_MODELS) {
+    if (exhaustedTtsModels.has(model)) continue;
+    const modelStart = Date.now();
+    try {
+      const ttsInteraction = await audioAi.interactions.create({
+        model,
+        input: [
+          {
+            type: 'text',
+            text: spokenText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: 'Voz natural com sotaque brasileiro (pt-BR), clara e acolhedora, falando exatamente o texto fornecido.',
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: TTS_LANGUAGE,
+              voice: TTS_VOICE,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = ttsInteraction.output_audio;
+      if (audio?.data) {
+        const sampleRate = parseSampleRateFromMime(audio.mime_type);
+        const audioBase64 = ensureWavBase64(audio.data, sampleRate);
+        recordEvent('tts_model_ok', { model, durationMs: Date.now() - modelStart, chars: spokenText.length });
+        recordEvent('tts_ok', { model, durationMs: Date.now() - modelStart, chars: spokenText.length });
+        return { audioBase64, audioMimeType: 'audio/wav', model };
+      }
+
+      recordEvent('tts_model_failed', { model, reason: 'empty_audio', durationMs: Date.now() - modelStart });
+    } catch (error) {
+      const durationMs = Date.now() - modelStart;
+      if (isQuotaExhaustedError(error)) {
+        exhaustedTtsModels.add(model);
+        recordEvent('tts_model_exhausted', { model, status: 429, durationMs });
+      } else {
+        recordEvent('tts_model_failed', {
+          model,
+          status: extractErrorStatus(error),
+          durationMs,
+          reason: error instanceof Error ? error.message.slice(0, 180) : 'unknown_error',
+        });
+      }
+    }
+  }
+
+  if (!exhaustedTtsModels.has(FALLBACK_CONTENT_TTS_MODEL)) {
+    const modelStart = Date.now();
+    try {
+      const fallbackResponse = await audioAi.models.generateContent({
+        model: FALLBACK_CONTENT_TTS_MODEL,
+        contents: `Fale exatamente o texto a seguir em português brasileiro com sotaque brasileiro natural: ${spokenText}`,
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: TTS_VOICE },
+            },
+          },
+        },
+      });
+
+      const inlineAudio = fallbackResponse.candidates?.[0]?.content?.parts?.find(
+        (part) => part.inlineData?.data
+      )?.inlineData;
+
+      if (inlineAudio?.data) {
+        const sampleRate = parseSampleRateFromMime(inlineAudio.mimeType);
+        const audioBase64 = ensureWavBase64(inlineAudio.data, sampleRate);
+        recordEvent('tts_model_ok', {
+          model: FALLBACK_CONTENT_TTS_MODEL,
+          durationMs: Date.now() - modelStart,
+          chars: spokenText.length,
+        });
+        recordEvent('tts_ok', {
+          model: FALLBACK_CONTENT_TTS_MODEL,
+          durationMs: Date.now() - modelStart,
+          chars: spokenText.length,
+        });
+        return { audioBase64, audioMimeType: 'audio/wav', model: FALLBACK_CONTENT_TTS_MODEL };
+      }
+
+      recordEvent('tts_model_failed', {
+        model: FALLBACK_CONTENT_TTS_MODEL,
+        reason: 'empty_audio',
+        durationMs: Date.now() - modelStart,
+      });
+    } catch (error) {
+      const durationMs = Date.now() - modelStart;
+      if (isQuotaExhaustedError(error)) {
+        exhaustedTtsModels.add(FALLBACK_CONTENT_TTS_MODEL);
+        recordEvent('tts_model_exhausted', {
+          model: FALLBACK_CONTENT_TTS_MODEL,
+          status: 429,
+          durationMs,
+        });
+      } else {
+        recordEvent('tts_model_failed', {
+          model: FALLBACK_CONTENT_TTS_MODEL,
+          status: extractErrorStatus(error),
+          durationMs,
+          reason: error instanceof Error ? error.message.slice(0, 180) : 'unknown_error',
+        });
+      }
+    }
+  }
+
+  recordEvent('tts_failed', {
+    chars: spokenText.length,
+    exhaustedModels: Array.from(exhaustedTtsModels),
+  });
+  return null;
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
 
-  // CORS: o PWA pode estar instalado a partir da Vercel/GitHub Pages
-  // e chamar este backend no Render.
-  app.use('/api', (req: Request, res: Response, next) => {
+  // CORS enabled for /api so static frontends (Vercel / GitHub Pages) can call Render API
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -283,29 +424,55 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, configured: Boolean(serverApiKey), version: APP_VERSION, startedAt });
+    res.json({
+      ok: true,
+      configured: Boolean(serverApiKey),
+      version: APP_VERSION,
+      startedAt: STARTED_AT,
+    });
   });
 
   app.get('/api/observability', (_req: Request, res: Response) => {
-    res.json({ version: APP_VERSION, startedAt, counters, recentEvents: recentEvents.slice(-50) });
+    res.json({
+      version: APP_VERSION,
+      startedAt: STARTED_AT,
+      uptimeMs: Date.now() - STARTED_AT_MS,
+      counters: { ...counters },
+      exhaustedTtsModels: Array.from(exhaustedTtsModels),
+      recentEvents: [...recentEvents].reverse(),
+    });
   });
 
   app.post('/api/client-error', (req: Request, res: Response) => {
-    const b = (req.body ?? {}) as Record<string, unknown>;
-    observe('client_error', {
-      kind: sanitizeText(b.kind, 60), message: sanitizeText(b.message, 300),
-      origin: sanitizeText(b.origin, 120), version: sanitizeText(b.version, 20),
+    const body = (req.body ?? {}) as ClientErrorBody;
+    const message = sanitizeText(body.message, 500) || 'Erro não especificado no cliente';
+    const source = sanitizeText(body.source, 160) || undefined;
+    const context = sanitizeText(body.context, 80) || undefined;
+    const url = sanitizeText(body.url, 240) || undefined;
+    const stack = sanitizeText(body.stack, 400) || undefined;
+    const status = typeof body.status === 'number' ? body.status : undefined;
+
+    recordEvent('client_error', {
+      message,
+      ...(source ? { source } : {}),
+      ...(context ? { context } : {}),
+      ...(status !== undefined ? { status } : {}),
+      ...(url ? { url } : {}),
+      ...(stack ? { stack } : {}),
     });
-    res.status(204).end();
+
+    res.json({ ok: true });
   });
 
   app.post('/api/chat', async (req: Request, res: Response) => {
-    const t0 = Date.now();
-    observe('chat_request', { origin: req.headers.origin ?? null });
+    const requestStart = Date.now();
     const body = (req.body ?? {}) as ChatRequestBody;
     const message = sanitizeText(body.message, MAX_MESSAGE_LENGTH);
 
+    recordEvent('chat_request', { messageLength: message.length });
+
     if (!message) {
+      recordEvent('chat_error', { code: 'EMPTY_MESSAGE', status: 400, durationMs: Date.now() - requestStart });
       res.status(400).json({
         error: 'Escreva uma mensagem antes de enviar.',
         code: 'EMPTY_MESSAGE',
@@ -314,6 +481,7 @@ async function startServer() {
     }
 
     if (!ai) {
+      recordEvent('chat_error', { code: 'MISSING_API_KEY', status: 503, durationMs: Date.now() - requestStart });
       res.status(503).json({
         error: 'O endpoint de IA ainda não está configurado com GEMINI_API_KEY no servidor.',
         code: 'MISSING_API_KEY',
@@ -334,6 +502,7 @@ async function startServer() {
 
       const reply = interaction.output_text?.trim();
       if (!reply) {
+        recordEvent('chat_error', { code: 'EMPTY_RESPONSE', status: 502, durationMs: Date.now() - requestStart });
         res.status(502).json({
           error: 'O assistente não devolveu texto nesta resposta. Tente reformular a pergunta.',
           code: 'EMPTY_RESPONSE',
@@ -341,25 +510,41 @@ async function startServer() {
         return;
       }
 
-      observe('chat_ok', { ms: Date.now() - t0, replyChars: reply.length });
-      res.json({ reply, audioPending: true });
+      recordEvent('chat_ok', {
+        model: TEXT_MODEL,
+        durationMs: Date.now() - requestStart,
+        replyLength: reply.length,
+        tone,
+      });
+
+      res.json({
+        reply,
+        audioPending: true,
+      });
     } catch (error) {
       const status = extractErrorStatus(error);
-      observe('chat_error', { ms: Date.now() - t0, status, error: error instanceof Error ? error.message.slice(0,300) : String(error).slice(0,300) });
       if (status === 429) {
+        recordEvent('chat_error', { code: 'RATE_LIMITED', status: 429, durationMs: Date.now() - requestStart });
         res.status(429).json({
-          error: 'Limite de pedidos atingido temporariamente. Aguarde alguns instantes e tente novamente.',
+          error: 'Limite de solicitações atingido temporariamente. Aguarde alguns instantes e tente novamente.',
           code: 'RATE_LIMITED',
         });
         return;
       }
       if (status === 401 || status === 403 || status === 400) {
+        recordEvent('chat_error', { code: 'UPSTREAM_AUTH_ERROR', status, durationMs: Date.now() - requestStart });
         res.status(502).json({
-          error: 'Não foi possível autenticar o pedido junto do serviço de IA. Verifique a configuração do servidor.',
+          error: 'Não foi possível autenticar a solicitação junto ao serviço de IA. Verifique a configuração do servidor.',
           code: 'UPSTREAM_AUTH_ERROR',
         });
         return;
       }
+      recordEvent('chat_error', {
+        code: 'UPSTREAM_ERROR',
+        status,
+        durationMs: Date.now() - requestStart,
+        reason: error instanceof Error ? error.message.slice(0, 180) : 'unknown_error',
+      });
       res.status(502).json({
         error: 'Ocorreu um erro ao comunicar com o serviço de IA. Tente novamente em breve.',
         code: 'UPSTREAM_ERROR',
@@ -368,17 +553,40 @@ async function startServer() {
   });
 
   app.post('/api/tts', async (req: Request, res: Response) => {
-    const t0 = Date.now();
-    const text = sanitizeText((req.body ?? {}).text, MAX_TTS_LENGTH);
-    if (!text) { res.status(400).json({ error: 'Texto vazio.', code: 'EMPTY_TEXT' }); return; }
-    const audio = await synthesizeSpeech(text);
-    if (!audio) {
-      observe('tts_failed', { ms: Date.now() - t0, chars: text.length });
-      res.status(502).json({ error: 'Áudio indisponível agora.', code: 'TTS_UNAVAILABLE' });
+    const body = (req.body ?? {}) as TtsRequestBody;
+    const text = sanitizeText(body.text, MAX_TTS_LENGTH);
+
+    if (!text) {
+      res.status(400).json({
+        error: 'Informe o texto para sintetizar áudio.',
+        code: 'EMPTY_TEXT',
+      });
       return;
     }
-    observe('tts_ok', { ms: Date.now() - t0, chars: text.length });
-    res.json({ audioBase64: audio.audioBase64, audioMimeType: audio.audioMimeType });
+
+    if (!audioAi) {
+      recordEvent('tts_failed', { reason: 'missing_api_key', chars: text.length });
+      res.status(503).json({
+        error: 'Serviço de áudio indisponível: GEMINI_API_KEY não configurada no servidor.',
+        code: 'MISSING_API_KEY',
+      });
+      return;
+    }
+
+    const audio = await synthesizeSpeechPool(text);
+    if (!audio) {
+      res.status(502).json({
+        error: 'Não foi possível gerar o áudio no momento.',
+        code: 'TTS_FAILED',
+      });
+      return;
+    }
+
+    res.json({
+      audioBase64: audio.audioBase64,
+      audioMimeType: audio.audioMimeType,
+      model: audio.model,
+    });
   });
 
   app.all('/api/*', (_req: Request, res: Response) => {
@@ -399,7 +607,7 @@ async function startServer() {
       },
       appType: 'spa',
     });
-    app.get('/@vite/client', async (_req: Request, res: Response, next) => {
+    app.get('/@vite/client', async (_req: Request, res: Response, next: NextFunction) => {
       try {
         const result = await vite.transformRequest('/@vite/client');
         if (!result) {
@@ -442,7 +650,7 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`Hello World server running at http://${HOST}:${PORT}`);
+    console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'server_started', version: APP_VERSION, host: HOST, port: PORT }));
   });
 }
 

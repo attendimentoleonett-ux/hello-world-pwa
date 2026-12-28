@@ -6,11 +6,15 @@ import {
   RotateCcw,
   Send,
   SlidersHorizontal,
-  Square,
   Trash2,
   Volume2,
 } from 'lucide-react';
 import type { ChatMessage, ResponseTone, StorageBackend, UserPreferences } from '../lib/memoryStore';
+import {
+  VoiceMessagePlayer,
+  VoiceRecordingIndicator,
+  type PlaybackRate,
+} from './VoiceMessagePlayer';
 
 interface AIChatSectionProps {
   messages: ChatMessage[];
@@ -22,19 +26,26 @@ interface AIChatSectionProps {
   statusNotice: string | null;
   canRetry: boolean;
   isOnline: boolean;
+  activeAudioMessageId: string | null;
   playingMessageId: string | null;
+  audioLoadingMessageId: string | null;
+  currentTime: number;
+  duration: number;
+  playbackRate: PlaybackRate;
   onSendMessage: (text: string) => Promise<void>;
   onRetry: () => Promise<void>;
   onUpdatePreferences: (partial: { userName?: string; tone?: ResponseTone }) => Promise<void>;
   onClearMemory: () => Promise<void>;
   onPlayAudio: (message: ChatMessage) => Promise<void>;
+  onSeekAudio: (message: ChatMessage, timeSeconds: number) => void;
+  onCyclePlaybackRate: () => void;
   onStopAudio: () => void;
 }
 
 const STARTER_PROMPTS = [
-  'Escreve uma saudação criativa em português',
+  'Escreva uma saudação criativa em português',
   'O que é uma PWA em poucas palavras?',
-  'Sugere 3 ideias simples para hoje',
+  'Sugira 3 ideias simples para hoje',
 ];
 
 const TONE_OPTIONS: { value: ResponseTone; label: string }[] = [
@@ -45,7 +56,7 @@ const TONE_OPTIONS: { value: ResponseTone; label: string }[] = [
 
 function formatTime(timestamp: number): string {
   try {
-    return new Intl.DateTimeFormat('pt-PT', {
+    return new Intl.DateTimeFormat('pt-BR', {
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(timestamp));
@@ -64,12 +75,19 @@ export function AIChatSection({
   statusNotice,
   canRetry,
   isOnline,
+  activeAudioMessageId,
   playingMessageId,
+  audioLoadingMessageId,
+  currentTime,
+  duration,
+  playbackRate,
   onSendMessage,
   onRetry,
   onUpdatePreferences,
   onClearMemory,
   onPlayAudio,
+  onSeekAudio,
+  onCyclePlaybackRate,
   onStopAudio,
 }: AIChatSectionProps) {
   const [draft, setDraft] = useState('');
@@ -86,13 +104,13 @@ export function AIChatSection({
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
-    if (isSending || (hadMessagesRef.current && messages.length > 0)) {
+    if (isSending || audioLoadingMessageId || (hadMessagesRef.current && messages.length > 0)) {
       container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
     } else if (messages.length > 0) {
       container.scrollTop = container.scrollHeight;
     }
     hadMessagesRef.current = messages.length > 0;
-  }, [messages.length, isSending]);
+  }, [audioLoadingMessageId, messages.length, isSending]);
 
   const handleSubmit = async (e?: FormEvent) => {
     if (e) e.preventDefault();
@@ -131,9 +149,9 @@ export function AIChatSection({
 
   const messageCountLabel =
     messages.length === 0
-      ? 'Sem mensagens salvas'
+      ? 'Nenhuma mensagem salva'
       : messages.length === 1
-        ? '1 mensagem guardada'
+        ? '1 mensagem salva'
         : `${messages.length} mensagens salvas`;
 
   return (
@@ -157,7 +175,7 @@ export function AIChatSection({
             {preferences.userName.trim() && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>A lembrar {preferences.userName.trim()}</span>
+                <span>Lembrando {preferences.userName.trim()}</span>
               </>
             )}
             {playingMessageId && (
@@ -173,6 +191,7 @@ export function AIChatSection({
                   <button
                     type="button"
                     onClick={onStopAudio}
+                    aria-label="Parar reprodução de áudio"
                     className="ml-1 underline underline-offset-2 hover:text-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
                   >
                     Parar
@@ -256,7 +275,7 @@ export function AIChatSection({
                   htmlFor="user-name-input"
                   className="block text-xs font-medium text-[var(--color-ink-muted)]"
                 >
-                  Como prefere ser chamado?
+                  Como você prefere ser chamado?
                 </label>
                 <div className="mt-1.5 flex items-center gap-2">
                   <input
@@ -280,7 +299,7 @@ export function AIChatSection({
                     onClick={handleNameBlur}
                     className="min-h-[44px] rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white transition-colors hover:bg-[var(--color-accent-hover)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
                   >
-                    Guardar
+                    Salvar
                   </button>
                 </div>
               </div>
@@ -319,14 +338,14 @@ export function AIChatSection({
 
         <div
           ref={scrollContainerRef}
-          className="flex min-h-[260px] max-h-[440px] flex-col gap-4 overflow-y-auto px-5 py-6 sm:px-6"
+          className="flex min-h-[260px] max-h-[460px] flex-col gap-4 overflow-y-auto px-5 py-6 sm:px-6"
           aria-live="polite"
           aria-label="Histórico de mensagens"
         >
           {!isLoaded ? (
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-[var(--color-ink-muted)]">
               <Loader2 className="h-4 w-4 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
-              <span>A restaurar memória local…</span>
+              <span>Restaurando memória local…</span>
             </div>
           ) : messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
@@ -335,10 +354,10 @@ export function AIChatSection({
                 aria-hidden="true"
               />
               <p className="font-display text-lg font-medium text-[var(--color-ink)]">
-                Olá{preferences.userName.trim() ? `, ${preferences.userName.trim()}` : ''}. Em que posso ajudar?
+                Olá{preferences.userName.trim() ? `, ${preferences.userName.trim()}` : ''}. Como posso ajudar?
               </p>
               <p className="mt-1.5 max-w-md text-sm text-[var(--color-ink-muted)]">
-                As suas mensagens e preferências ficam salvas localmente neste navegador entre visitas.
+                Suas mensagens de voz e preferências ficam salvas localmente neste navegador entre visitas.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -358,47 +377,46 @@ export function AIChatSection({
             messages.map((message) => {
               const isUser = message.role === 'user';
               const hasAudio = Boolean(!isUser && message.audioBase64 && message.audioMimeType);
+              const isLoadingAudio = !isUser && !hasAudio && audioLoadingMessageId === message.id;
+              const isActiveAudio = activeAudioMessageId === message.id;
               const isPlaying = playingMessageId === message.id;
+
               return (
                 <div
                   key={message.id}
                   className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap sm:max-w-[75%] ${
+                    className={`rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       isUser
-                        ? 'rounded-br-md bg-[var(--color-accent)] text-white'
-                        : 'rounded-bl-md bg-[var(--color-canvas)] text-[var(--color-ink)]'
+                        ? 'max-w-[85%] rounded-br-md bg-[var(--color-accent)] text-white whitespace-pre-wrap sm:max-w-[75%]'
+                        : 'max-w-[92%] rounded-bl-md bg-[var(--color-canvas)] text-[var(--color-ink)] sm:max-w-[80%]'
                     }`}
                   >
-                    {message.content}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-[var(--color-ink-muted)] tabular-nums">
-                    <span>
-                      {isUser ? preferences.userName.trim() || 'Você' : 'Assistente'} ·{' '}
-                      {formatTime(message.createdAt)}
-                    </span>
-                    {hasAudio && (
-                      <button
-                        type="button"
-                        onClick={() => void onPlayAudio(message)}
-                        aria-label={isPlaying ? 'Parar áudio da resposta' : 'Reproduzir áudio da resposta'}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
-                      >
-                        {isPlaying ? (
-                          <>
-                            <Square className="h-3 w-3 fill-current shrink-0" aria-hidden="true" />
-                            <span>Falando · Parar</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>Ouvir de novo</span>
-                          </>
-                        )}
-                      </button>
+                    {isUser ? (
+                      message.content
+                    ) : isLoadingAudio ? (
+                      <VoiceRecordingIndicator />
+                    ) : hasAudio ? (
+                      <VoiceMessagePlayer
+                        message={message}
+                        isActive={isActiveAudio}
+                        isPlaying={isPlaying}
+                        currentTime={currentTime}
+                        duration={duration}
+                        playbackRate={playbackRate}
+                        onTogglePlay={(m) => void onPlayAudio(m)}
+                        onSeek={onSeekAudio}
+                        onCycleSpeed={onCyclePlaybackRate}
+                      />
+                    ) : (
+                      <span className="whitespace-pre-wrap">{message.content}</span>
                     )}
                   </div>
+                  <span className="mt-1 px-1 text-[11px] text-[var(--color-ink-muted)] tabular-nums">
+                    {isUser ? preferences.userName.trim() || 'Você' : 'Assistente'} ·{' '}
+                    {formatTime(message.createdAt)}
+                  </span>
                 </div>
               );
             })
@@ -408,7 +426,7 @@ export function AIChatSection({
             <div className="flex flex-col items-start">
               <div className="flex items-center gap-2 rounded-2xl rounded-bl-md bg-[var(--color-canvas)] px-4 py-3 text-sm text-[var(--color-ink-muted)]">
                 <Loader2 className="h-4 w-4 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
-                <span>A responder…</span>
+                <span>Respondendo…</span>
               </div>
             </div>
           )}
@@ -427,7 +445,7 @@ export function AIChatSection({
                   type="button"
                   onClick={() => void onRetry()}
                   disabled={isSending}
-                  className="flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#7a2323] border border-[#b43c3c]/20 transition-colors hover:bg-[#f9eaea] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9c2f2f]"
+                  className="flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#b43c3c]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#7a2323] transition-colors hover:bg-[#f9eaea] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9c2f2f]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Tentar novamente</span>
@@ -435,7 +453,6 @@ export function AIChatSection({
               )}
             </div>
           )}
-
         </div>
 
         <form
@@ -444,7 +461,7 @@ export function AIChatSection({
         >
           <div className="flex items-end gap-2.5">
             <label htmlFor="chat-message-input" className="sr-only">
-              Escreva a sua mensagem
+              Escreva sua mensagem
             </label>
             <textarea
               id="chat-message-input"
@@ -457,7 +474,7 @@ export function AIChatSection({
               placeholder={
                 isOnline
                   ? 'Escreva uma mensagem…'
-                  : 'Sem ligação à internet — aguarde ligação para enviar.'
+                  : 'Sem conexão com a internet — aguarde para enviar.'
               }
               className="max-h-32 min-h-[46px] flex-1 resize-none rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)]/60 px-4 py-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/20 disabled:opacity-60"
             />
@@ -472,7 +489,7 @@ export function AIChatSection({
             </button>
           </div>
           <p className="mt-2 text-[11px] text-[var(--color-ink-muted)]">
-            Enter para enviar · Shift+Enter para nova linha · Sem necessidade de login
+            Enter para enviar · Shift+Enter para nova linha · Sem login
           </p>
         </form>
       </div>

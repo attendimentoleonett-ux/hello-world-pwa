@@ -14,18 +14,52 @@ interface WebAppManifest {
   display?: string;
   theme_color?: string;
   background_color?: string;
+  lang?: string;
   icons?: ManifestIcon[];
 }
 
-test.describe('Regressão - PWA, versão e responsividade', () => {
-  test('exibe a versão v0.4.1 visível no rodapé', async ({ page }) => {
+test.describe('Regressão - PWA, v0.5.0, observabilidade e responsividade', () => {
+  test('exibe a versão v0.5.0 visível no rodapé e textos em pt-BR', async ({ page }) => {
     await page.goto('/');
     const footer = page.locator('footer');
     await expect(footer).toBeVisible();
-    await expect(footer).toContainText('v0.4.1');
+    await expect(footer).toContainText('v0.5.0');
+    await expect(page.getByText('Conectado à internet')).toBeVisible();
+    await expect(page.getByText(/tela inicial/i).first()).toBeVisible();
   });
 
-  test('manifesto PWA está presente, válido e os ícones respondem com sucesso', async ({
+  test('endpoints /api/health, /api/observability e /api/client-error respondem corretamente', async ({
+    request,
+  }) => {
+    const healthRes = await request.get('/api/health');
+    expect(healthRes.status()).toBe(200);
+    const health = (await healthRes.json()) as {
+      ok?: boolean;
+      version?: string;
+      startedAt?: string;
+    };
+    expect(health.ok).toBe(true);
+    expect(health.version).toBe('0.5.0');
+    expect(health.startedAt).toBeTruthy();
+
+    const errRes = await request.post('/api/client-error', {
+      data: { message: 'Erro simulado de regressão', context: 'playwright_test' },
+    });
+    expect(errRes.status()).toBe(200);
+
+    const obsRes = await request.get('/api/observability');
+    expect(obsRes.status()).toBe(200);
+    const obs = (await obsRes.json()) as {
+      version?: string;
+      counters?: Record<string, number>;
+      recentEvents?: Array<{ event?: string }>;
+    };
+    expect(obs.version).toBe('0.5.0');
+    expect((obs.counters?.client_error ?? 0)).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(obs.recentEvents)).toBe(true);
+  });
+
+  test('manifesto PWA está presente, válido em pt-BR e os ícones respondem 200', async ({
     page,
     request,
   }) => {
@@ -42,6 +76,7 @@ test.describe('Regressão - PWA, versão e responsividade', () => {
     const manifest = (await manifestResponse.json()) as WebAppManifest;
     expect(manifest.name).toBe('Hello World');
     expect(manifest.short_name).toBe('Hello World');
+    expect(manifest.lang).toBe('pt-BR');
     expect(manifest.start_url).toBe('.');
     expect(manifest.display).toBe('standalone');
     expect(manifest.theme_color).toBeTruthy();
@@ -64,7 +99,7 @@ test.describe('Regressão - PWA, versão e responsividade', () => {
     await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
   });
 
-  test('regista o service worker com sucesso', async ({ page }) => {
+  test('registra o service worker com sucesso', async ({ page }) => {
     await page.goto('/');
 
     const swState = await page.evaluate(async () => {
@@ -99,7 +134,7 @@ test.describe('Regressão - PWA, versão e responsividade', () => {
 
       await expect(page.getByRole('heading', { level: 1, name: 'Hello World' })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Conversa com IA' })).toBeVisible();
-      await expect(page.locator('footer')).toContainText('v0.4.1');
+      await expect(page.locator('footer')).toContainText('v0.5.0');
 
       const metrics = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
