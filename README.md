@@ -1,8 +1,8 @@
-# Hello World (PWA com IA, voz TTS pt-BR e player de áudio) — v0.5.0
+# Hello World (PWA com IA, voz TTS pt-BR e player de áudio) — v0.5.1
 
 Aplicativo **Hello World** em português brasileiro (`pt-BR`) construído como uma **Progressive Web App (PWA)** instalável, com experiência de conversa por voz estilo WhatsApp/Muse, síntese de voz TTS em pool com fallback automático, memória persistente local em IndexedDB, observabilidade estruturada, testes Playwright e pipeline CI no GitHub Actions.
 
-- **Versão atual**: `v0.5.0` (ver [`CHANGELOG.md`](./CHANGELOG.md))
+- **Versão atual**: `v0.5.1` (ver [`CHANGELOG.md`](./CHANGELOG.md))
 
 ## Principais recursos
 
@@ -41,7 +41,7 @@ O servidor local inicia em `http://localhost:3000` (Express + Vite com correçã
 npx playwright install --with-deps chromium
 npm test                 # Suite completa (E2E + regressão)
 npm run test:e2e         # Fluxos E2E (carregamento, memória local, indicador "Gerando voz…", player e transcrição)
-npm run test:regression  # Regressão (v0.5.0, pt-BR, manifesto, SW, APIs de observabilidade e responsividade)
+npm run test:regression  # Regressão (v0.5.1, pt-BR, manifesto, SW, APIs de observabilidade e responsividade)
 ```
 
 Os testes compilam o app (`npm run build`), sobem o servidor em produção na porta `4173` e simulam `/api/chat` e `/api/tts` via Playwright — **sem exigir chave de API nem serviços pagos**.
@@ -51,3 +51,18 @@ Os testes compilam o app (`npm run build`), sobem o servidor em produção na po
 - `GEMINI_API_KEY`: **somente no servidor** (em **Settings > Secrets** no AI Studio ou nas variáveis de ambiente do Render/Node.js).
 - `VITE_AI_ENDPOINT` (opcional): sobrescreve o endpoint `/api/chat` (ver `.env.example`).
 - Para CI no GitHub, o workflow `.github/workflows/ci.yml` executa `npm run lint`, `npm run build` e `npm test` em `push` e `pull_request`.
+
+## Para agentes e mantenedores
+
+Se você (pessoa ou agente) está assumindo o repositório, comece pelos guias curtos abaixo:
+
+- [`AGENTS.md`](./AGENTS.md) — arquitetura, como rodar/testar, endpoints, diagnóstico por `/api/observability`, regras obrigatórias, armadilhas conhecidas e mapa do código.
+- [`docs/DECISOES.md`](./docs/DECISOES.md) — histórico de erros encontrados, causa raiz, correção e evidência por versão (`v0.2.0` a `v0.5.1`).
+- [`CHANGELOG.md`](./CHANGELOG.md) — histórico semântico de versões e mudanças.
+
+### Ambientes e links
+
+- **Backend API (Render)**: <https://hello-world-pwa.onrender.com> (health: `/api/health`, observabilidade: `/api/observability`)
+- **Frontend (Vercel)**: https://hello-world-pwa.vercel.app
+- **Espelho estático (GitHub Pages)**: https://attendimentoleonett-ux.github.io/hello-world-pwa/
+- **Repositório (GitHub)**: https://github.com/attendimentoleonett-ux/hello-world-pwa

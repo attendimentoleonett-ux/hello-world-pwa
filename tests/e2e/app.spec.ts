@@ -22,7 +22,7 @@ function createSilentWavBase64(durationMs = 120, sampleRate = 24000): string {
   return buffer.toString('base64');
 }
 
-test.describe('Fluxos E2E - Hello World PWA v0.5.0 (pt-BR)', () => {
+test.describe('Fluxos E2E - Hello World PWA v0.5.1 (pt-BR)', () => {
   test('carrega a página inicial em pt-BR, mostra Hello World e a área de IA', async ({ page }) => {
     await page.goto('/');
 

@@ -18,12 +18,12 @@ interface WebAppManifest {
   icons?: ManifestIcon[];
 }
 
-test.describe('Regressão - PWA, v0.5.0, observabilidade e responsividade', () => {
-  test('exibe a versão v0.5.0 visível no rodapé e textos em pt-BR', async ({ page }) => {
+test.describe('Regressão - PWA, v0.5.1, observabilidade e responsividade', () => {
+  test('exibe a versão v0.5.1 visível no rodapé e textos em pt-BR', async ({ page }) => {
     await page.goto('/');
     const footer = page.locator('footer');
     await expect(footer).toBeVisible();
-    await expect(footer).toContainText('v0.5.0');
+    await expect(footer).toContainText('v0.5.1');
     await expect(page.getByText('Conectado à internet')).toBeVisible();
     await expect(page.getByText(/tela inicial/i).first()).toBeVisible();
   });
@@ -39,7 +39,7 @@ test.describe('Regressão - PWA, v0.5.0, observabilidade e responsividade', () =
       startedAt?: string;
     };
     expect(health.ok).toBe(true);
-    expect(health.version).toBe('0.5.0');
+    expect(health.version).toBe('0.5.1');
     expect(health.startedAt).toBeTruthy();
 
     const errRes = await request.post('/api/client-error', {
@@ -54,7 +54,7 @@ test.describe('Regressão - PWA, v0.5.0, observabilidade e responsividade', () =
       counters?: Record<string, number>;
       recentEvents?: Array<{ event?: string }>;
     };
-    expect(obs.version).toBe('0.5.0');
+    expect(obs.version).toBe('0.5.1');
     expect((obs.counters?.client_error ?? 0)).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(obs.recentEvents)).toBe(true);
   });
@@ -134,7 +134,7 @@ test.describe('Regressão - PWA, v0.5.0, observabilidade e responsividade', () =
 
       await expect(page.getByRole('heading', { level: 1, name: 'Hello World' })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Conversa com IA' })).toBeVisible();
-      await expect(page.locator('footer')).toContainText('v0.5.0');
+      await expect(page.locator('footer')).toContainText('v0.5.1');
 
       const metrics = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,

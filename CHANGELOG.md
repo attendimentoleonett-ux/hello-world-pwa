@@ -4,6 +4,17 @@ Todas as alterações relevantes deste projeto serão documentadas neste arquivo
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.5.1] - 2026-12-27
+
+### Adicionado
+- **`AGENTS.md`**: guia curto de continuidade na raiz do repositório cobrindo arquitetura (AI Studio, GitHub, Vercel, Render e Supabase/Neon), comandos de execução e testes, endpoints, diagnóstico via `/api/observability`, regras obrigatórias, armadilhas conhecidas e mapa de arquivos.
+- **`docs/DECISOES.md`**: registro técnico de decisões e incidentes por versão no formato erro encontrado → causa raiz → correção → evidência (`v0.2.0` a `v0.5.1`).
+- **Seção "Para agentes e mantenedores" no `README.md`**: links diretos para `AGENTS.md`, `docs/DECISOES.md`, `CHANGELOG.md`, repositório e ambientes de produção (Vercel, Render e GitHub Pages).
+
+### Alterado
+- **`CHANGELOG.md`**: separadas as entradas **`0.2.1`** (origens estáticas e CORS) e **`0.2.2`** (português brasileiro `pt-BR` na voz e na interface).
+- Versão atualizada para `0.5.1` em `package.json`, rodapé da interface, `/api/health`, `README.md` e testes Playwright, sem alteração de comportamento funcional.
+
 ## [0.5.0] - 2026-12-27
 
 ### Adicionado
@@ -37,13 +48,17 @@ O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.
 - **Novos endpoints**: `GET /api/observability` (contadores, modelos esgotados e eventos recentes), `GET /api/health` (com `version` e `startedAt`) e `POST /api/client-error`.
 - **Reporte de erros do cliente**: envio automático de `window.error`, `unhandledrejection` e erros HTTP do chat/TTS para `/api/client-error`.
 
+## [0.2.2] - 2026-12-27
+
+### Alterado
+- **Português brasileiro (`pt-BR`)**: síntese de voz configurada explicitamente com `language: "pt-BR"` e sotaque brasileiro (corrigindo respostas em `pt-PT`), instrução do assistente em `pt-BR` (*você*, *celular*, *aplicativo*, *tela inicial*) e interface totalmente localizada (`mensagens salvas`, `Falando…`, `tela inicial`, `Conectado à internet`).
+
 ## [0.2.1] - 2026-12-27
 
 ### Adicionado
-- **Suporte a origens estáticas e CORS**: em hospedagens estáticas (`*.vercel.app`, `*.github.io`), o frontend aponta automaticamente para `https://hello-world-pwa.onrender.com/api/chat`; servidor configurado com CORS liberado em `/api/*`.
+- **Suporte a origens estáticas e CORS**: em hospedagens estáticas (`*.vercel.app`, `*.github.io`), o frontend aponta automaticamente para `https://hello-world-pwa.onrender.com/api/chat` (corrigindo `404` em deploys estáticos); servidor configurado com CORS liberado em `/api/*`.
 
-### Alterado
-- **Português brasileiro (`pt-BR`)**: síntese de voz configurada com `language: "pt-BR"` e sotaque brasileiro, instrução do assistente em `pt-BR` (*você*, *celular*, *aplicativo*, *tela inicial*) e interface totalmente localizada (`mensagens salvas`, `Falando…`, `tela inicial`, `Conectado à internet`).
+### Corrigido
 - Correção do erro `SendBeforeConnectError: send was called before connect` no cliente Vite em modo middleware mantida intacta.
 
 ## [0.2.0] - 2026-12-27
