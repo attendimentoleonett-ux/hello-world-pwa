@@ -4,6 +4,11 @@ Todas as alterações relevantes deste projeto serão documentadas neste ficheir
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.4.1] - 2026-12-27
+
+### Corrigido
+- **Cota de TTS**: modelo principal estourou 10/dia e o fallback levou 36,8s. Agora pool de 4 modelos TTS com cotas separadas; modelo esgotado é marcado e pulado. Eventos `tts_model_ok`, `tts_model_exhausted`, `tts_model_failed`.
+
 ## [0.4.0] - 2026-12-27
 
 ### Alterado

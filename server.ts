@@ -23,7 +23,7 @@ const PCM_SAMPLE_RATE = 24000;
 
 
 // ---- Observabilidade: logs estruturados, contadores e eventos recentes ----
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 const startedAt = new Date().toISOString();
 const counters: Record<string, number> = {};
 const recentEvents: Array<Record<string, unknown>> = [];
@@ -191,81 +191,66 @@ function parseSampleRateFromMime(mimeType?: string): number {
     : PCM_SAMPLE_RATE;
 }
 
+// Pool de modelos TTS: cada um tem cota gratuita própria (10/dia).
+// Modelo que estoura cota é marcado e pulado nas próximas chamadas.
+const TTS_POOL = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-3.1-flash-tts-preview',
+  'gemini-2.5-flash-preview-tts',
+];
+const exhaustedTtsModels = new Set<string>();
+
+async function synthesizeWithModel(model: string, spokenText: string): Promise<SynthesizedAudio | null> {
+  if (!audioAi) return null;
+  if (model.startsWith('gemini-2.5')) {
+    const r = await audioAi.models.generateContent({
+      model,
+      contents: `Fale exatamente o texto a seguir, em português brasileiro, com sotaque brasileiro natural: ${spokenText}`,
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } },
+      },
+    });
+    const inline = r.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
+    if (inline?.data) {
+      return { audioBase64: ensureWavBase64(inline.data, parseSampleRateFromMime(inline.mimeType)), audioMimeType: 'audio/wav' };
+    }
+    return null;
+  }
+  const interaction = await audioAi.interactions.create({
+    model,
+    input: [{ type: 'text', text: spokenText, annotations: [{ type: 'speech_metadata', style: 'Voz feminina natural e clara em português brasileiro, com sotaque brasileiro, lendo exatamente o texto fornecido.' }] }],
+    response_format: { type: 'audio' },
+    generation_config: { speech_config: [{ language: 'pt-BR', voice: TTS_VOICE }] },
+    store: false,
+  });
+  const audio = interaction.output_audio;
+  if (audio?.data) {
+    return { audioBase64: ensureWavBase64(audio.data, parseSampleRateFromMime(audio.mime_type)), audioMimeType: 'audio/wav' };
+  }
+  return null;
+}
+
 async function synthesizeSpeech(replyText: string): Promise<SynthesizedAudio | null> {
   if (!audioAi) return null;
   const spokenText = truncateForSpeech(replyText, MAX_TTS_LENGTH);
   if (!spokenText) return null;
-
-  // Primary TTS: gemini-3.8-flash-lite-tts via Interactions API (v1beta)
-  try {
-    const ttsInteraction = await audioAi.interactions.create({
-      model: PRIMARY_TTS_MODEL,
-      input: [
-        {
-          type: 'text',
-          text: spokenText,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style: 'Voz feminina natural e clara em português brasileiro, com sotaque brasileiro, lendo exatamente o texto fornecido.',
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'pt-BR',
-            voice: TTS_VOICE,
-          },
-        ],
-      },
-      store: false,
-    });
-
-    const audio = ttsInteraction.output_audio;
-    if (audio?.data) {
-      const sampleRate = parseSampleRateFromMime(audio.mime_type);
-      return {
-        audioBase64: ensureWavBase64(audio.data, sampleRate),
-        audioMimeType: 'audio/wav',
-      };
+  for (const model of TTS_POOL) {
+    if (exhaustedTtsModels.has(model)) continue;
+    try {
+      const audio = await synthesizeWithModel(model, spokenText);
+      if (audio) { observe('tts_model_ok', { model }); return audio; }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('429') || msg.toLowerCase().includes('rate limit') || msg.toLowerCase().includes('quota')) {
+        exhaustedTtsModels.add(model);
+        observe('tts_model_exhausted', { model, error: msg.slice(0, 200) });
+      } else {
+        observe('tts_model_failed', { model, error: msg.slice(0, 200) });
+      }
     }
-  } catch (primaryError) {
-    observe('tts_primary_failed', { model: PRIMARY_TTS_MODEL, error: primaryError instanceof Error ? primaryError.message.slice(0,300) : String(primaryError).slice(0,300) });
   }
-
-  // Fallback TTS: gemini-2.5-flash-preview-tts via generateContent with PCM 24kHz -> WAV
-  try {
-    const fallbackResponse = await audioAi.models.generateContent({
-      model: FALLBACK_TTS_MODEL,
-      contents: `Fale exatamente o texto a seguir, em português brasileiro, com sotaque brasileiro natural: ${spokenText}`,
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: TTS_VOICE },
-          },
-        },
-      },
-    });
-
-    const inlineAudio = fallbackResponse.candidates?.[0]?.content?.parts?.find(
-      (part) => part.inlineData?.data
-    )?.inlineData;
-
-    if (inlineAudio?.data) {
-      const sampleRate = parseSampleRateFromMime(inlineAudio.mimeType);
-      return {
-        audioBase64: ensureWavBase64(inlineAudio.data, sampleRate),
-        audioMimeType: 'audio/wav',
-      };
-    }
-  } catch (fallbackError) {
-    observe('tts_fallback_failed', { model: FALLBACK_TTS_MODEL, error: fallbackError instanceof Error ? fallbackError.message.slice(0,300) : String(fallbackError).slice(0,300) });
-  }
-
   return null;
 }
 

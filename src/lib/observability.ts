@@ -6,7 +6,7 @@ export function reportClientError(kind: string, message: string) {
   try {
     const payload = JSON.stringify({
       kind, message: message.slice(0, 300),
-      origin: window.location.origin, version: '0.4.0',
+      origin: window.location.origin, version: '0.4.1',
     });
     if (navigator.sendBeacon) {
       navigator.sendBeacon(CLIENT_ERROR_ENDPOINT, new Blob([payload], { type: 'application/json' }));

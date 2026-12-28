@@ -18,11 +18,11 @@ interface WebAppManifest {
 }
 
 test.describe('Regressão - PWA, versão e responsividade', () => {
-  test('exibe a versão v0.4.0 visível no rodapé', async ({ page }) => {
+  test('exibe a versão v0.4.1 visível no rodapé', async ({ page }) => {
     await page.goto('/');
     const footer = page.locator('footer');
     await expect(footer).toBeVisible();
-    await expect(footer).toContainText('v0.4.0');
+    await expect(footer).toContainText('v0.4.1');
   });
 
   test('manifesto PWA está presente, válido e os ícones respondem com sucesso', async ({
@@ -99,7 +99,7 @@ test.describe('Regressão - PWA, versão e responsividade', () => {
 
       await expect(page.getByRole('heading', { level: 1, name: 'Hello World' })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Conversa com IA' })).toBeVisible();
-      await expect(page.locator('footer')).toContainText('v0.4.0');
+      await expect(page.locator('footer')).toContainText('v0.4.1');
 
       const metrics = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
