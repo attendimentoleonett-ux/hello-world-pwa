@@ -4,6 +4,26 @@ Todas as alterações relevantes deste projeto serão documentadas neste arquivo
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e este projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.6.0] - 2026-12-28
+
+### Adicionado
+- **Skip link `"Ir para a conversa"`**: link acessível visível ao receber foco que leva o foco diretamente à seção `#assistente`.
+- **Aquecimento silencioso do backend (`useBackendWarmup`)**: ping `GET` em `/api/health` (mesma base do chat) ao abrir o aplicativo para acordar o servidor gratuito do Render; se demorar mais de 3 segundos, exibe o aviso discreto **"Acordando o servidor…"** na área do chat até responder, sem bloquear nem mostrar erro em caso de falha.
+- **`vercel.json`**: `Cache-Control: public, max-age=31536000, immutable` em `/assets/(.*)` e cabeçalhos `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` e `Content-Security-Policy` compatível com fontes Google, backend Render, áudio (`blob:`/`data:`) e service worker.
+- **Testes Playwright de acessibilidade**: navegação completa por teclado no modal de instalação (foco inicial, focus trap, Escape e retorno do foco ao botão que abriu), validação de alvos de toque `>= 44px` (incluindo player de voz) e presença/visibilidade do skip link ao focar.
+
+### Corrigido
+- **Gestão de foco no `InstallModal`**: foco inicial no botão fechar (título com `tabIndex={-1}`), focus trap circular (`Tab`/`Shift+Tab`), fechamento por `Escape` e restauração do foco ao controle que abriu o modal.
+- **Alvos de toque mínimos (`>= 44px`)**: logo e links do cabeçalho (`Conversa`, `Recursos`), botão **Instalar**, **Preferências**, **Limpar memória**, confirmação inline (**Cancelar** / **Apagar tudo**), sugestões de mensagem, botões de tom, **Tentar novamente**, **Parar** reprodução, play/pause (`44×44`), velocidade de reprodução e **Ver texto** / **Ocultar texto**, preservando o layout mobile `390px` sem overflow horizontal.
+- **Foco visível consistente**: links `Conversa`/`Recursos` (desktop e mobile instalado) e skip link agora usam o mesmo contorno `focus-visible` de `2px`, offset e cor `--color-accent`.
+- **Contraste dos placeholders**: campos de mensagem e nome passaram a usar `--color-ink-muted` cheio com `opacity: 1` (sem opacidade reduzida).
+
+### Verificado
+- **`index.html`**: confirmado que o URL do Google Fonts já inclui `&display=swap`.
+
+### Alterado
+- Versão atualizada para `0.6.0` em `package.json`, rodapé da interface, fallback em `server.ts`, `README.md`, `AGENTS.md` e testes Playwright, sem alterar o comportamento do chat, da memória IndexedDB, do player de voz nem dos endpoints existentes.
+
 ## [0.5.1] - 2026-12-27
 
 ### Adicionado

@@ -4,6 +4,7 @@ import { AIChatSection } from './components/AIChatSection';
 import { BrandMark } from './components/BrandMark';
 import { InstallModal } from './components/InstallModal';
 import { OfflineBanner } from './components/OfflineBanner';
+import { useBackendWarmup } from './hooks/useBackendWarmup';
 import { useChatMemory } from './hooks/useChatMemory';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -18,6 +19,7 @@ function getGreeting(): string {
 export default function App() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const isOnline = useOnlineStatus();
+  const isServerWakingUp = useBackendWarmup();
   const chat = useChatMemory();
   const [showInstallModal, setShowInstallModal] = useState(false);
 
@@ -34,25 +36,32 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-canvas)] text-[var(--color-ink)]">
+      <a
+        href="#assistente"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-lg focus:bg-[var(--color-accent)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+      >
+        Ir para a conversa
+      </a>
+
       <header className="pt-safe sticky top-0 z-30 border-b border-[var(--color-hairline)]/80 bg-[var(--color-canvas)]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-8 px-5 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-5 sm:gap-8 sm:px-8">
           <a
             href="/"
-            className="font-display text-lg font-semibold tracking-tight text-[var(--color-ink)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent)] rounded-sm"
+            className="font-display inline-flex min-h-[44px] items-center rounded-md px-1.5 text-lg font-semibold tracking-tight text-[var(--color-ink)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
           >
             Hello World
           </a>
 
-          <nav aria-label="Navegação principal" className="hidden items-center gap-6 text-sm font-medium text-[var(--color-ink-muted)] sm:flex">
+          <nav aria-label="Navegação principal" className="hidden items-center gap-4 text-sm font-medium text-[var(--color-ink-muted)] sm:flex">
             <a
               href="#assistente"
-              className="transition-colors hover:text-[var(--color-ink)] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] items-center rounded-md px-2.5 transition-colors hover:text-[var(--color-ink)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
             >
               Conversa
             </a>
             <a
               href="#recursos"
-              className="transition-colors hover:text-[var(--color-ink)] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] items-center rounded-md px-2.5 transition-colors hover:text-[var(--color-ink)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
             >
               Recursos
             </a>
@@ -62,7 +71,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleInstallClick}
-              className="flex min-h-[40px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--color-accent-hover)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+              className="flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--color-accent-hover)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{isInstallable ? 'Instalar app' : 'Instalar'}</span>
@@ -70,7 +79,7 @@ export default function App() {
           ) : (
             <a
               href="#assistente"
-              className="text-sm font-medium text-[var(--color-accent)] hover:underline whitespace-nowrap shrink-0 sm:hidden"
+              className="inline-flex min-h-[44px] items-center rounded-md px-2 text-sm font-medium text-[var(--color-accent)] hover:underline whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] sm:hidden"
             >
               Conversa
             </a>
@@ -154,6 +163,7 @@ export default function App() {
           statusNotice={chat.statusNotice}
           canRetry={Boolean(chat.lastFailedPrompt)}
           isOnline={isOnline}
+          isServerWakingUp={isServerWakingUp}
           activeAudioMessageId={chat.activeAudioMessageId}
           playingMessageId={chat.playingMessageId}
           audioLoadingMessageId={chat.audioLoadingMessageId}
@@ -209,7 +219,7 @@ export default function App() {
       <footer className="pb-safe border-t border-[var(--color-hairline)]/80">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 py-6 text-xs text-[var(--color-ink-muted)] sm:flex-row sm:px-8">
           <span>Hello World · Aplicativo web progressivo</span>
-          <span className="tabular-nums">v0.5.1 · 2026</span>
+          <span className="tabular-nums">v0.6.0 · 2026</span>
         </div>
       </footer>
 

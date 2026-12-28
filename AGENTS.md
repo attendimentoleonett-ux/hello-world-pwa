@@ -76,13 +76,15 @@ Consulte `GET /api/observability` (em local ou em `https://hello-world-pwa.onren
 
 - `server.ts` — Express, CORS, `/api/*`, pool TTS, observabilidade JSON, patch `/@vite/client`.
 - `vite.config.ts` — configuração Vite e `VitePWA` (manifesto, ícones, Workbox `NetworkOnly` para `/api`).
-- `src/App.tsx` — layout principal, cabeçalho, hero, rodapé com versão (`v0.5.1`).
-- `src/components/AIChatSection.tsx` — seção de conversa, preferências, limpeza de memória e renderização das bolhas.
-- `src/components/VoiceMessagePlayer.tsx` — player estilo WhatsApp (play/pause, seek, `1x/1.5x/2x`, `Ver texto`/`Ocultar texto`) e indicador **`Gerando voz…`**.
-- `src/components/BrandMark.tsx`, `InstallModal.tsx`, `OfflineBanner.tsx` — identidade visual, guia de instalação e aviso offline.
+- `src/App.tsx` — layout principal, skip link `"Ir para a conversa"`, cabeçalho, hero, rodapé com versão (`v0.6.0`).
+- `src/components/AIChatSection.tsx` — seção de conversa, preferências, aviso `"Acordando o servidor…"`, limpeza de memória e renderização das bolhas.
+- `src/components/VoiceMessagePlayer.tsx` — player estilo WhatsApp (play/pause `44×44`, seek, `1x/1.5x/2x`, `Ver texto`/`Ocultar texto`) e indicador **`Gerando voz…`**.
+- `src/components/BrandMark.tsx`, `InstallModal.tsx` (focus trap, `Escape` e retorno de foco), `OfflineBanner.tsx` — identidade visual, guia de instalação e aviso offline.
 - `src/hooks/useChatMemory.ts` — estado da conversa, chamadas `/api/chat` + `/api/tts` em segundo plano e controlador único de áudio.
+- `src/hooks/useBackendWarmup.ts` — ping silencioso em `GET /api/health` ao montar o app para acordar o Render.
 - `src/hooks/usePWAInstall.ts`, `useOnlineStatus.ts` — eventos `beforeinstallprompt` e conectividade.
-- `src/lib/config.ts` — resolução de endpoints (origem estática → Render; local/integrado → `/api/*`).
+- `src/lib/config.ts` — resolução de endpoints (`AI_ENDPOINT`, `TTS_ENDPOINT`, `CLIENT_ERROR_ENDPOINT`, `HEALTH_ENDPOINT`).
+- `vercel.json` — headers de cache imutável em `/assets/*`, segurança e Content-Security-Policy para Vercel.
 - `src/lib/memoryStore.ts` — persistência em IndexedDB com fallback para `localStorage`.
 - `src/lib/observability.ts` — reporte de erros do cliente (`window.error`, `unhandledrejection`, HTTP).
 - `src/index.css` — tokens de tema Tailwind e animação `.hw-wave-bar` com `prefers-reduced-motion`.

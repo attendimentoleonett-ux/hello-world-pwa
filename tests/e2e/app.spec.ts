@@ -22,7 +22,7 @@ function createSilentWavBase64(durationMs = 120, sampleRate = 24000): string {
   return buffer.toString('base64');
 }
 
-test.describe('Fluxos E2E - Hello World PWA v0.5.1 (pt-BR)', () => {
+test.describe('Fluxos E2E - Hello World PWA v0.6.0 (pt-BR)', () => {
   test('carrega a página inicial em pt-BR, mostra Hello World e a área de IA', async ({ page }) => {
     await page.goto('/');
 
@@ -207,5 +207,39 @@ test.describe('Fluxos E2E - Hello World PWA v0.5.1 (pt-BR)', () => {
       page.getByRole('button', { name: /Reproduzir áudio da resposta|Pausar áudio da resposta/i })
     ).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Ver texto' })).toHaveCount(0);
+  });
+
+  test('modal de instalação suporta navegação por teclado com focus trap, Escape e retorno de foco', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const trigger = page.getByRole('button', { name: /Como instalar este aplicativo|Instalar no iPhone ou iPad|Instalar aplicativo/i });
+    await trigger.focus();
+    await trigger.click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+
+    // Foco inicial entra dentro do diálogo
+    const focusInsideAfterOpen = await dialog.evaluate((el) => el.contains(document.activeElement));
+    expect(focusInsideAfterOpen).toBe(true);
+
+    // Tab circula apenas dentro do modal (não escapa para a página)
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press('Tab');
+      const stillInside = await dialog.evaluate((el) => el.contains(document.activeElement));
+      expect(stillInside, `Tab ${i + 1} deve permanecer dentro do modal`).toBe(true);
+    }
+
+    // Shift+Tab também circula apenas dentro do modal
+    await page.keyboard.press('Shift+Tab');
+    const stillInsideShift = await dialog.evaluate((el) => el.contains(document.activeElement));
+    expect(stillInsideShift).toBe(true);
+
+    // Escape fecha e devolve o foco ao botão que abriu o modal
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 });

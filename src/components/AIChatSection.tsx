@@ -26,6 +26,7 @@ interface AIChatSectionProps {
   statusNotice: string | null;
   canRetry: boolean;
   isOnline: boolean;
+  isServerWakingUp?: boolean;
   activeAudioMessageId: string | null;
   playingMessageId: string | null;
   audioLoadingMessageId: string | null;
@@ -75,6 +76,7 @@ export function AIChatSection({
   statusNotice,
   canRetry,
   isOnline,
+  isServerWakingUp = false,
   activeAudioMessageId,
   playingMessageId,
   audioLoadingMessageId,
@@ -157,8 +159,9 @@ export function AIChatSection({
   return (
     <section
       id="assistente"
+      tabIndex={-1}
       aria-labelledby="assistente-heading"
-      className="mt-16 scroll-mt-24 sm:mt-20"
+      className="mt-16 scroll-mt-24 focus:outline-none sm:mt-20"
     >
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -192,7 +195,7 @@ export function AIChatSection({
                     type="button"
                     onClick={onStopAudio}
                     aria-label="Parar reprodução de áudio"
-                    className="ml-1 underline underline-offset-2 hover:text-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+                    className="ml-1 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 underline underline-offset-2 hover:text-[var(--color-accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
                   >
                     Parar
                   </button>
@@ -202,7 +205,7 @@ export function AIChatSection({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -210,7 +213,7 @@ export function AIChatSection({
               setConfirmClear(false);
             }}
             aria-expanded={showPreferences}
-            className="flex min-h-[40px] items-center gap-2 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-canvas)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+            className="flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-[var(--color-canvas)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
             <span>Preferências</span>
@@ -220,7 +223,7 @@ export function AIChatSection({
             type="button"
             onClick={() => setConfirmClear(true)}
             disabled={!hasSavedData || isSending}
-            className="flex min-h-[40px] items-center gap-2 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:border-[#b43c3c]/35 hover:text-[#9c2f2f] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+            className="flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:border-[#b43c3c]/35 hover:text-[#9c2f2f] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
           >
             <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Limpar memória</span>
@@ -241,19 +244,30 @@ export function AIChatSection({
             <button
               type="button"
               onClick={() => setConfirmClear(false)}
-              className="min-h-[40px] rounded-lg px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-white/80 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+              className="min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:bg-white/80 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
             >
               Cancelar
             </button>
             <button
               type="button"
               onClick={handleConfirmClear}
-              className="min-h-[40px] rounded-lg bg-[#9c2f2f] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#822626] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9c2f2f]"
+              className="min-h-[44px] rounded-lg bg-[#9c2f2f] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#822626] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9c2f2f]"
             >
               Apagar tudo
             </button>
           </div>
         </div>
+      )}
+
+      {isServerWakingUp && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mb-4 flex items-center gap-2 text-xs font-medium text-[var(--color-ink-muted)]"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-accent)]" aria-hidden="true" />
+          <span>Acordando o servidor…</span>
+        </p>
       )}
 
       {statusNotice && (
@@ -292,7 +306,7 @@ export function AIChatSection({
                       }
                     }}
                     placeholder="Ex.: Mariana"
-                    className="h-11 w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/60 focus:border-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/20"
+                    className="h-11 w-full rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)] placeholder:opacity-100 focus:border-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/20"
                   />
                   <button
                     type="button"
@@ -320,7 +334,7 @@ export function AIChatSection({
                         key={option.value}
                         type="button"
                         onClick={() => void onUpdatePreferences({ tone: option.value })}
-                        className={`min-h-[36px] rounded-lg px-2.5 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-accent)] ${
+                        className={`min-h-[44px] rounded-lg px-2.5 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] ${
                           active
                             ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-xs'
                             : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
@@ -366,7 +380,7 @@ export function AIChatSection({
                     type="button"
                     onClick={() => void onSendMessage(prompt)}
                     disabled={isSending}
-                    className="min-h-[40px] rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)]/70 px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)]/40 hover:bg-[var(--color-accent-soft)]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+                    className="min-h-[44px] rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)]/70 px-3.5 py-2 text-xs font-medium text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)]/40 hover:bg-[var(--color-accent-soft)]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
                   >
                     {prompt}
                   </button>
@@ -445,7 +459,7 @@ export function AIChatSection({
                   type="button"
                   onClick={() => void onRetry()}
                   disabled={isSending}
-                  className="flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#b43c3c]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#7a2323] transition-colors hover:bg-[#f9eaea] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9c2f2f]"
+                  className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#b43c3c]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#7a2323] transition-colors hover:bg-[#f9eaea] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9c2f2f]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Tentar novamente</span>
@@ -476,7 +490,7 @@ export function AIChatSection({
                   ? 'Escreva uma mensagem…'
                   : 'Sem conexão com a internet — aguarde para enviar.'
               }
-              className="max-h-32 min-h-[46px] flex-1 resize-none rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)]/60 px-4 py-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)]/70 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/20 disabled:opacity-60"
+              className="max-h-32 min-h-[46px] flex-1 resize-none rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)]/60 px-4 py-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink-muted)] placeholder:opacity-100 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/20 disabled:opacity-60"
             />
             <button
               type="submit"

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Monitor, Share, Smartphone, X } from 'lucide-react';
 
 interface InstallModalProps {
@@ -7,15 +7,82 @@ interface InstallModalProps {
   onClose: () => void;
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const focusInitial = () => {
+      if (closeButtonRef.current) {
+        closeButtonRef.current.focus();
+      } else {
+        titleRef.current?.focus();
+      }
     };
+    const rafId = window.requestAnimationFrame(focusInitial);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+
+      if (e.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+      if (focusable.length === 0) {
+        e.preventDefault();
+        titleRef.current?.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (e.shiftKey) {
+        if (!active || !panel.contains(active) || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || !panel.contains(active) || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', handleKeyDown);
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && prev.isConnected) {
+        prev.focus();
+      }
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -28,6 +95,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
       onClick={onClose}
     >
       <div
+        ref={panelRef}
         className="w-full max-w-md rounded-t-3xl bg-[var(--color-surface)] px-6 pt-3 pb-6 shadow-2xl shadow-[#0f252b]/15 sm:rounded-3xl sm:p-8 pb-safe"
         onClick={(e) => e.stopPropagation()}
       >
@@ -36,8 +104,10 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2
+              ref={titleRef}
               id="install-modal-title"
-              className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)]"
+              tabIndex={-1}
+              className="font-display text-2xl font-semibold tracking-tight text-[var(--color-ink)] focus:outline-none"
             >
               Instalar Hello World
             </h2>
@@ -48,6 +118,7 @@ export function InstallModal({ isOpen, isIOS, onClose }: InstallModalProps) {
             </p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Fechar janela de instalação"

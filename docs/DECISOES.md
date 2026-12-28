@@ -63,3 +63,18 @@ Histórico técnico organizado por versão no formato **erro encontrado → caus
 - **Decisão**: padronizar onboarding de agentes e histórico de incidentes sem alterar comportamento funcional.
 - **Ações**: criação de `AGENTS.md` e `docs/DECISOES.md`, separação das entradas `0.2.1` e `0.2.2` no `CHANGELOG.md`, seção **Para agentes e mantenedores** no `README.md` e alinhamento da versão `0.5.1`.
 - **Evidência**: `package.json`, rodapé em `src/App.tsx`, resposta de `GET /api/health` e suite Playwright atualizada.
+
+---
+
+## v0.6.0 — Auditoria de acessibilidade, performance e segurança HTTP
+
+- **Erro encontrado**: (1) `InstallModal` não prendia o foco nem o devolvia ao botão que o abriu; (2) controles do cabeçalho, preferências, sugestões, tons, retry e player de voz tinham altura inferior a `44px`; (3) links de navegação sem contorno `focus-visible` consistente; (4) placeholders dos campos de nome e mensagem com opacidade reduzida (`/60` e `/70`), reduzindo contraste; (5) ausência de skip link para a conversa; (6) partida fria do servidor gratuito no Render sem aquecimento nem feedback; (7) ausência de `vercel.json` com cache imutável para `/assets/*` e cabeçalhos de segurança/CSP.
+- **Causa raiz**: foco inicial apenas em `Escape` no modal, dimensões utilitárias compactas (`min-h-[24px]`–`min-h-[40px]`), placeholders atenuados, falta de ping prévio em `/api/health` e configuração padrão de cabeçalhos na hospedagem estática.
+- **Correção**:
+  - `src/components/InstallModal.tsx`: foco inicial no botão fechar (título com `tabIndex={-1}`), focus trap circular (`Tab`/`Shift+Tab`), fechamento por `Escape` e retorno do foco ao gatilho original (`isConnected`).
+  - `src/App.tsx`, `src/components/AIChatSection.tsx` e `src/components/VoiceMessagePlayer.tsx`: alvos `>= 44px` em todos os controles listados (play/pause `44×44`), `focus-visible` uniforme (`outline-2`, offset `2px`, `--color-accent`), skip link `"Ir para a conversa"` e `tabIndex={-1}` em `#assistente`.
+  - `src/components/AIChatSection.tsx`: placeholders em `--color-ink-muted` cheio (`placeholder:opacity-100`).
+  - `src/lib/config.ts` e `src/hooks/useBackendWarmup.ts`: `HEALTH_ENDPOINT` + ping silencioso em `/api/health` ao montar o app, exibindo aviso discreto `"Acordando o servidor…"` se demorar mais de `3s`, sem erro visível nem bloqueio.
+  - `vercel.json`: cache imutável (`max-age=31536000, immutable`) em `/assets/(.*)` e headers `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` e `Content-Security-Policy` compatível com Google Fonts, backend Render, áudio (`blob:`/`data:`) e service worker (`worker-src 'self' blob:`).
+  - `index.html`: verificado que o link do Google Fonts já contém `&display=swap`.
+- **Evidência**: `src/components/InstallModal.tsx`, `src/hooks/useBackendWarmup.ts`, `vercel.json`, novos testes Playwright em `tests/e2e/app.spec.ts` e `tests/regression/pwa-and-layout.spec.ts`, e validação de build/lint.

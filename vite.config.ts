@@ -18,7 +18,7 @@ export default defineConfig(() => {
           id: '.',
           name: 'Hello World',
           short_name: 'Hello World',
-          description: 'Uma aplicação Hello World simples, rápida e instalável em português, com suporte offline.',
+          description: 'Um aplicativo Hello World simples, rápido e instalável em português brasileiro, com suporte offline.',
           lang: 'pt-BR',
           start_url: '.',
           scope: '.',
@@ -54,6 +54,10 @@ export default defineConfig(() => {
           runtimeCaching: [
             {
               urlPattern: /^\/api\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/hello-world-pwa\.onrender\.com\/api\/.*/i,
               handler: 'NetworkOnly',
             },
             {

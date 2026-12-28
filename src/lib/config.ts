@@ -29,3 +29,4 @@ function resolveSiblingEndpoint(chatEndpoint: string, targetPath: string): strin
 export const AI_ENDPOINT = resolveChatEndpoint();
 export const TTS_ENDPOINT = resolveSiblingEndpoint(AI_ENDPOINT, '/api/tts');
 export const CLIENT_ERROR_ENDPOINT = resolveSiblingEndpoint(AI_ENDPOINT, '/api/client-error');
+export const HEALTH_ENDPOINT = resolveSiblingEndpoint(AI_ENDPOINT, '/api/health');

@@ -12,9 +12,9 @@ function readAppVersion(): string {
   try {
     const pkgPath = path.resolve(__dirname, 'package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: unknown };
-    return typeof pkg.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '0.5.1';
+    return typeof pkg.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '0.6.0';
   } catch {
-    return '0.5.1';
+    return '0.6.0';
   }
 }
 

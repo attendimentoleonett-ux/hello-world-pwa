@@ -84,13 +84,13 @@ export function VoiceMessagePlayer({
     effectiveDuration > 0 ? Math.min(1, Math.max(0, effectiveTime / effectiveDuration)) : 0;
 
   return (
-    <div className="w-full min-w-[240px] max-w-[340px] sm:min-w-[280px]">
+    <div className="w-full min-w-[220px] max-w-[340px] sm:min-w-[280px]">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => onTogglePlay(message)}
           aria-label={isPlaying ? 'Pausar áudio da resposta' : 'Reproduzir áudio da resposta'}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-white shadow-sm transition-colors hover:bg-[var(--color-accent-hover)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-white shadow-sm transition-colors hover:bg-[var(--color-accent-hover)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
         >
           {isPlaying ? (
             <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -141,7 +141,7 @@ export function VoiceMessagePlayer({
               type="button"
               onClick={onCycleSpeed}
               aria-label={`Velocidade de reprodução: ${playbackRate}x. Clique para alterar`}
-              className="min-h-[24px] rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-accent)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-2 text-xs font-semibold text-[var(--color-accent)] transition-colors hover:bg-[var(--color-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
             >
               {playbackRate}x
             </button>
@@ -149,12 +149,12 @@ export function VoiceMessagePlayer({
         </div>
       </div>
 
-      <div className="mt-2.5 border-t border-[var(--color-hairline)]/80 pt-2">
+      <div className="mt-1 border-t border-[var(--color-hairline)]/80 pt-1">
         <button
           type="button"
           onClick={() => setShowTranscript((prev) => !prev)}
           aria-expanded={showTranscript}
-          className="inline-flex min-h-[28px] items-center gap-1 text-[11px] font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-1 text-xs font-medium text-[var(--color-ink-muted)] transition-colors hover:text-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
         >
           <span>{showTranscript ? 'Ocultar texto' : 'Ver texto'}</span>
           {showTranscript ? (
